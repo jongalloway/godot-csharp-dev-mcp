@@ -1,2 +1,48 @@
-# godot-csharp-dev-mcp
-MCP server for Godot 4 C# developer workflows - project scaffolding, build automation, and editor tooling.
+# Godot C# Dev MCP Server
+
+A Model Context Protocol (MCP) server focused on **C#‑based Godot 4 development workflows**.  
+This project provides tools for project scaffolding, build/export automation, static analysis, and editor‑level operations — all tailored for C# developers building games with Godot.
+
+This server **does not** provide runtime debugging or scene‑tree inspection.  
+For runtime‑focused MCP tooling, see the excellent community project  
+**godot4-runtime-mcp**: https://github.com/minghuiliu/godot4-runtime-mcp
+
+---
+
+## 🚀 What This Project Is
+
+A developer‑workflow MCP server designed to help AI assistants:
+
+- Create and scaffold Godot C# projects  
+- Generate C# scripts using Roslyn templates  
+- Modify scenes and nodes deterministically  
+- Run MSBuild and Godot exports  
+- Analyze C# code with Roslyn  
+- Automate editor‑level tasks  
+- Search and inspect project structure  
+
+The goal is to make Godot C# development **faster, safer, and more reproducible**.
+
+---
+
+## 🧭 What This Project Is *Not*
+
+To avoid overlap with existing community work, this project intentionally does **not** include:
+
+- Runtime debugging  
+- Scene tree introspection during gameplay  
+- Log streaming  
+- GDScript‑focused tooling  
+
+Those scenarios are already well‑served by other MCP servers.
+
+---
+
+## 📦 Status
+
+Early development.  
+See the [PRD](./docs/PRD.md) (or issue #1) for the roadmap, architecture, and planned features.
+
+---
+
+## 🛠 Planned
