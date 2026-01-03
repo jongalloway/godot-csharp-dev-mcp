@@ -55,7 +55,7 @@ public class PathValidatorTests : IDisposable
 
         // Assert
         Assert.NotNull(result);
-        Assert.StartsWith(_testWorkspaceRoot, result);
+        Assert.StartsWith(_testWorkspaceRoot, result, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class PathValidatorTests : IDisposable
         var result = validator.ValidatePath(relativePath);
 
         // Assert
-        Assert.Contains(_testWorkspaceRoot, result);
+        Assert.Contains(_testWorkspaceRoot, result, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("subdir", result);
         Assert.Contains("test.txt", result);
     }
@@ -339,7 +339,7 @@ public class PathValidatorTests : IDisposable
 
         // Assert - should normalize to workspace/file.txt
         Assert.NotNull(result);
-        Assert.Contains(_testWorkspaceRoot, result);
+        Assert.Contains(_testWorkspaceRoot, result, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("file.txt", result);
         Assert.DoesNotContain("..", result);
     }

@@ -5,7 +5,7 @@ This project provides tools for project scaffolding, build/export automation, st
 
 This server **does not** provide runtime debugging or scene‑tree inspection.  
 For runtime‑focused MCP tooling, see the excellent community project  
-**godot4-runtime-mcp**: https://github.com/minghuiliu/godot4-runtime-mcp
+**godot4-runtime-mcp**: <https://github.com/minghuiliu/godot4-runtime-mcp>
 
 ---
 
@@ -45,6 +45,24 @@ See the [PRD](./docs/PRD.md) (or issue #1) for the roadmap, architecture, and pl
 
 ---
 
+
+## 🎯 Godot .NET / C# Compatibility Notes
+
+This repo uses **.NET 10** for the MCP server itself (a standalone tool you run from the command line). That’s generally fine because the server runs **outside** of Godot.
+
+However, anything that must be loaded/executed **by Godot** (for example: the generated Godot game project, or any optional editor plugin code) must target the **.NET runtime that your chosen Godot version supports**.
+
+Practical implications:
+
+- The MCP server can target newer .NET because Godot does not load the server assembly.
+- Tools that **scaffold a Godot C# project** should default to a Godot-supported target framework (and optionally a pinned `LangVersion`), not necessarily `net10.0`.
+- If/when we add an editor plugin, that plugin (and any shared libraries it loads) should target a Godot-supported framework.
+
+Official references:
+
+- Godot C# docs: <https://docs.godotengine.org/en/stable/tutorials/scripting/c_sharp/index.html#doc-c-sharp>
+- Godot feature/support matrix (including scripting): <https://docs.godotengine.org/en/stable/about/list_of_features.html#scripting>
+
 ## 🏗️ Solution Layout
 
 The repository uses a standard .NET solution structure:
@@ -81,7 +99,6 @@ dotnet test ./GodotCSharpDevMcp.slnx --configuration Release
 ```
 
 ---
-
 ## 🔒 Security & Configuration
 
 The server implements a robust **configuration and safety model** to ensure all operations are deterministic and cannot escape the workspace. Key features:
@@ -93,6 +110,75 @@ The server implements a robust **configuration and safety model** to ensure all 
 - **Path Validation**: Cross-platform path normalization and boundary checking
 
 For detailed information, see [Configuration & Safety Documentation](./docs/Configuration-And-Safety.md).
+
+---
+
+## 📋 Tool Result Format
+
+All MCP tools in this server use a standardized result envelope to ensure consistent, machine-readable responses.
+
+### Success Response
+
+When a tool executes successfully, it returns a result with `success: true` and the data:
+
+```json
+{
+  "success": true,
+  "data": {
+    // Tool-specific response data
+  }
+}
+```
+
+### Error Response
+
+When a tool fails, it returns a result with `success: false` and an error object:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "InvalidInput",
+    "message": "Human-readable error description",
+    "details": {
+      // Optional structured details for debugging
+    }
+  }
+}
+```
+
+### Error Codes
+
+The server defines standard error codes for common failure scenarios:
+
+| Code | Description |
+|------|-------------|
+| `InvalidInput` | Invalid input parameters provided to the tool |
+| `PathOutsideWorkspace` | Requested path is outside the workspace boundary |
+| `ReadOnlyMode` | Operation failed because server is in read-only mode |
+| `NotFound` | Requested resource was not found |
+| `ExternalToolFailed` | An external tool (MSBuild, Godot CLI, etc.) failed |
+| `InternalError` | An unexpected internal error occurred |
+
+### Error Details
+
+The optional `details` field can contain structured information to help diagnose failures:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "PathOutsideWorkspace",
+    "message": "Path is outside workspace boundary",
+    "details": {
+      "RequestedPath": "/forbidden/path",
+      "WorkspaceRoot": "/allowed/workspace"
+    }
+  }
+}
+```
+
+**Note:** Stack traces are not included by default. They may be enabled via server configuration for debugging, but production deployments should keep them disabled to avoid leaking sensitive information.
 
 ---
 
