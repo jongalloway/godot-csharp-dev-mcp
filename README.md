@@ -45,4 +45,41 @@ See the [PRD](./docs/PRD.md) (or issue #1) for the roadmap, architecture, and pl
 
 ---
 
+## 🏗️ Solution Layout
+
+The repository uses a standard .NET solution structure:
+
+```
+GodotCSharpDevMcp.slnx         # Main solution file
+├── src/
+│   ├── GodotCSharpDevMcp.Server/   # MCP server host (console app)
+│   └── GodotCSharpDevMcp.Core/     # Core library for shared logic
+├── tests/
+│   └── GodotCSharpDevMcp.Tests/    # Unit tests (xUnit)
+└── Directory.Build.props           # Shared build settings
+```
+
+### Key Dependencies
+
+- **ModelContextProtocol** (0.5.0-preview.1): MCP SDK for implementing the server protocol
+- **Microsoft.Extensions.Hosting** (10.0.1): Host infrastructure for the MCP server
+- **xUnit** (2.5.3): Testing framework
+
+All projects target **.NET 10** with nullable reference types enabled, implicit usings, and warnings treated as errors for code quality.
+
+### Building and Testing
+
+```bash
+# Restore dependencies
+dotnet restore ./GodotCSharpDevMcp.slnx
+
+# Build the solution
+dotnet build ./GodotCSharpDevMcp.slnx --configuration Release
+
+# Run tests
+dotnet test ./GodotCSharpDevMcp.slnx --configuration Release
+```
+
+---
+
 ## 🛠 Planned
