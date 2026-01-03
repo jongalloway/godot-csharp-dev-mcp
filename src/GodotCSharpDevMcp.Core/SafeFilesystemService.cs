@@ -341,6 +341,7 @@ public sealed class SafeFilesystemService
 
     /// <summary>
     /// Checks if a path should be excluded based on default patterns.
+    /// Pattern matching is case-insensitive to handle common variations (bin/Bin/BIN, obj/Obj/OBJ).
     /// </summary>
     private bool ShouldExclude(string path)
     {
@@ -350,7 +351,7 @@ public sealed class SafeFilesystemService
         {
             if (pattern.StartsWith("**/"))
             {
-                // Recursive pattern: check if any segment matches
+                // Recursive pattern: check if any segment matches (case-insensitive)
                 var segmentPattern = pattern.Substring(3);
                 if (pathSegments.Any(s => s.Equals(segmentPattern, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -359,8 +360,8 @@ public sealed class SafeFilesystemService
             }
             else
             {
-                // Direct pattern: check if any segment matches exactly
-                if (pathSegments.Any(s => s.Equals(pattern, StringComparison.Ordinal)))
+                // Direct pattern: check if any segment matches (case-insensitive)
+                if (pathSegments.Any(s => s.Equals(pattern, StringComparison.OrdinalIgnoreCase)))
                 {
                     return true;
                 }

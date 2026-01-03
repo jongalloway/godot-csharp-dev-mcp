@@ -174,8 +174,10 @@ var options = new SafeFilesystemOptions
 ```
 
 Patterns:
-- `pattern` - Matches exact directory name at any level
-- `**/pattern` - Recursively matches directory name (case-insensitive for bin/obj)
+- `pattern` - Matches directory name at any level (case-insensitive)
+- `**/pattern` - Recursively matches directory name (case-insensitive)
+
+**Note**: All pattern matching is case-insensitive to handle common variations (e.g., `bin`, `Bin`, `BIN`).
 
 ## Error Handling
 
