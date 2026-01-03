@@ -26,11 +26,11 @@ jobs:
 
       - name: Restore (if project exists)
         if: ${{ hashFiles('**/*.csproj', '**/*.sln', '**/*.slnx') != '' }}
-        run: dotnet restore
+        run: dotnet restore ./GodotCSharpDevMcp.slnx
 
       - name: Build (if project exists)
         if: ${{ hashFiles('**/*.csproj', '**/*.sln', '**/*.slnx') != '' }}
-        run: dotnet build --no-restore
+        run: dotnet build ./GodotCSharpDevMcp.slnx --no-restore
 
       - name: Verify dotnet CLI is available
         run: dotnet --version

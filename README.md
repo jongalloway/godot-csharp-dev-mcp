@@ -50,7 +50,7 @@ See the [PRD](./docs/PRD.md) (or issue #1) for the roadmap, architecture, and pl
 The repository uses a standard .NET solution structure:
 
 ```
-GodotCSharpDevMcp.sln          # Main solution file
+GodotCSharpDevMcp.slnx         # Main solution file
 ├── src/
 │   ├── GodotCSharpDevMcp.Server/   # MCP server host (console app)
 │   └── GodotCSharpDevMcp.Core/     # Core library for shared logic
@@ -71,13 +71,13 @@ All projects target **.NET 10** with nullable reference types enabled, implicit 
 
 ```bash
 # Restore dependencies
-dotnet restore
+dotnet restore ./GodotCSharpDevMcp.slnx
 
 # Build the solution
-dotnet build --configuration Release
+dotnet build ./GodotCSharpDevMcp.slnx --configuration Release
 
 # Run tests
-dotnet test --configuration Release
+dotnet test ./GodotCSharpDevMcp.slnx --configuration Release
 ```
 
 ---

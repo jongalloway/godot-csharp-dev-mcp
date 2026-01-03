@@ -39,12 +39,12 @@ jobs:
 
       - name: Restore
         if: ${{ hashFiles('**/*.sln', '**/*.slnx', '**/*.csproj') != '' }}
-        run: dotnet restore
+        run: dotnet restore ./GodotCSharpDevMcp.slnx
 
       - name: Build
         if: ${{ hashFiles('**/*.sln', '**/*.slnx', '**/*.csproj') != '' }}
-        run: dotnet build --no-restore --configuration Release
+        run: dotnet build ./GodotCSharpDevMcp.slnx --no-restore --configuration Release
 
       - name: Test
         if: ${{ hashFiles('**/*Test*.csproj', '**/*Tests*.csproj') != '' }}
-        run: dotnet test --no-build --configuration Release --verbosity normal
+        run: dotnet test ./GodotCSharpDevMcp.slnx --no-build --configuration Release --verbosity normal
