@@ -1,0 +1,226 @@
+name: Publish NuGet Package
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      projectPath:
+        description: "Optional: project or solution to pack (e.g., src/MyProj/MyProj.csproj)"
+        required: false
+        type: string
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    outputs:
+      package_id: ${{ steps.package.outputs.package_id }}
+      version: ${{ steps.package.outputs.version }}
+      has_server_json: ${{ steps.server_json.outputs.has_server_json }}
+
+    # Skip entirely until the repo actually has packable .NET projects.
+    # Also skip until publishing is explicitly configured.
+    if: ${{ hashFiles('**/*.csproj', '**/*.sln', '**/*.slnx') != '' && secrets.NUGET_USER != '' }}
+
+    permissions:
+      contents: read
+      id-token: write # NuGet Trusted Publishing / OIDC
+
+    env:
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+          cache: true
+          cache-dependency-path: |
+            **/*.sln
+            **/*.slnx
+            **/*.csproj
+
+      - name: Determine pack target
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          input='${{ inputs.projectPath }}'
+          if [ -n "${input:-}" ]; then
+            if [ ! -f "$input" ]; then
+              echo "ERROR: inputs.projectPath does not exist: $input" >&2
+              exit 1
+            fi
+            echo "path=$input" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          sln=$(git ls-files '*.sln' '*.slnx' | head -n 1 || true)
+          if [ -n "${sln:-}" ]; then
+            echo "path=$sln" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          csproj=$(git ls-files '*.csproj' | head -n 1 || true)
+          if [ -n "${csproj:-}" ]; then
+            echo "path=$csproj" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "ERROR: No .sln/.slnx/.csproj found" >&2
+          exit 1
+
+      - name: Restore
+        run: dotnet restore "${{ steps.target.outputs.path }}"
+
+      - name: Build
+        run: dotnet build "${{ steps.target.outputs.path }}" --configuration Release --no-restore
+
+      - name: Pack
+        run: dotnet pack "${{ steps.target.outputs.path }}" --configuration Release --no-build --output ./artifacts
+
+      - name: Detect package artifact
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          count=$(ls -1 ./artifacts/*.nupkg 2>/dev/null | wc -l | tr -d ' ')
+          if [ "${count:-0}" -eq 0 ]; then
+            echo "ERROR: No .nupkg found in ./artifacts" >&2
+            ls -la ./artifacts || true
+            exit 1
+          fi
+
+          if [ "$count" -gt 1 ]; then
+            echo "ERROR: Multiple .nupkg files produced; publishing workflow currently expects one." >&2
+            ls -la ./artifacts
+            exit 1
+          fi
+
+          nupkg=$(ls -1 ./artifacts/*.nupkg | head -n 1)
+          filename=$(basename "$nupkg")
+
+          # Infer PackageId and Version from filename: <PackageId>.<semver>.nupkg
+          package_id=$(echo "$filename" | sed -E 's/\.[0-9]+\.[0-9]+\.[0-9].*\.nupkg$//')
+          version=$(echo "$filename" | sed -E "s/^${package_id}\.//" | sed -E 's/\.nupkg$//')
+
+          echo "nupkg=$nupkg" >> "$GITHUB_OUTPUT"
+          echo "package_id=$package_id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          echo "Package: $nupkg"
+          echo "Package ID: $package_id"
+          echo "Version: $version"
+
+      - name: Validate server.json in package (if present)
+        id: server_json
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          nupkg='${{ steps.package.outputs.nupkg }}'
+
+          if unzip -p "$nupkg" ".mcp/server.json" > /tmp/server.json 2>/dev/null; then
+            echo "Found .mcp/server.json in package; validating"
+            pwsh -File scripts/validate-server-json.ps1 -ServerJsonPath /tmp/server.json
+            echo "has_server_json=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No .mcp/server.json found in package; skipping validation"
+            echo "has_server_json=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: NuGet login (OIDC)
+        uses: NuGet/login@v1
+        id: nuget_login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to NuGet
+        run: |
+          dotnet nuget push "${{ steps.package.outputs.nupkg }}" \
+            --source https://api.nuget.org/v3/index.json \
+            --api-key ${{ steps.nuget_login.outputs.NUGET_API_KEY }} \
+            --skip-duplicate
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nupkg
+          path: ./artifacts/*.nupkg
+
+  publish-registry:
+    needs: publish
+    runs-on: ubuntu-latest
+
+    # Only attempt MCP registry publishing when the NuGet package contains server.json.
+    if: ${{ needs.publish.outputs.has_server_json == 'true' }}
+
+    permissions:
+      contents: read
+      id-token: write # Required for GitHub OIDC login (mcp-publisher)
+
+    concurrency:
+      group: "publish-mcp-registry-${{ github.repository }}-${{ github.ref }}"
+      cancel-in-progress: false
+
+    env:
+      MCP_PUBLISHER_SHA256: ${{ vars.MCP_PUBLISHER_SHA256 }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nupkg
+          path: ./artifacts
+
+      - name: Extract server.json from package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          nupkg=$(ls -1 ./artifacts/*.nupkg | head -n 1)
+          if [ -z "${nupkg:-}" ] || [ ! -f "$nupkg" ]; then
+            echo "ERROR: No .nupkg found in ./artifacts" >&2
+            ls -la ./artifacts || true
+            exit 1
+          fi
+
+          if ! unzip -p "$nupkg" ".mcp/server.json" > /tmp/server.json; then
+            echo "ERROR: Failed to extract .mcp/server.json from package" >&2
+            exit 1
+          fi
+
+          if [ ! -s /tmp/server.json ]; then
+            echo "ERROR: Extracted server.json is empty" >&2
+            exit 1
+          fi
+
+          cp /tmp/server.json ./server.json
+
+      - name: Install MCP Publisher
+        uses: ./.github/actions/install-mcp-publisher
+        with:
+          checksum: ${{ env.MCP_PUBLISHER_SHA256 }}
+
+      - name: Publish to MCP Registry
+        uses: ./.github/actions/publish-mcp-registry
+
+      - name: Cleanup root server.json
+        if: always()
+        shell: bash
+        run: rm -f ./server.json

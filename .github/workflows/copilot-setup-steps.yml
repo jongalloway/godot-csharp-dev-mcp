@@ -1,0 +1,36 @@
+name: "Copilot Setup Steps"
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore (if project exists)
+        if: ${{ hashFiles('**/*.csproj', '**/*.sln', '**/*.slnx') != '' }}
+        run: dotnet restore
+
+      - name: Build (if project exists)
+        if: ${{ hashFiles('**/*.csproj', '**/*.sln', '**/*.slnx') != '' }}
+        run: dotnet build --no-restore
+
+      - name: Verify dotnet CLI is available
+        run: dotnet --version
