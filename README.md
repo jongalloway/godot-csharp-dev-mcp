@@ -59,6 +59,14 @@ GodotCSharpDevMcp.sln          # Main solution file
 └── Directory.Build.props           # Shared build settings
 ```
 
+### Key Dependencies
+
+- **ModelContextProtocol** (0.5.0-preview.1): MCP SDK for implementing the server protocol
+- **Microsoft.Extensions.Hosting** (10.0.1): Host infrastructure for the MCP server
+- **xUnit** (2.5.3): Testing framework
+
+All projects target **.NET 8.0 (LTS)** with nullable reference types enabled, implicit usings, and warnings treated as errors for code quality.
+
 ### Building and Testing
 
 ```bash
@@ -71,8 +79,6 @@ dotnet build --configuration Release
 # Run tests
 dotnet test --configuration Release
 ```
-
-All projects target **.NET 8.0 (LTS)** with nullable reference types enabled, implicit usings, and warnings treated as errors for code quality.
 
 ---
 
