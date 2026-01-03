@@ -8,6 +8,7 @@ namespace GodotCSharpDevMcp.Core;
 /// </summary>
 public sealed class SafeFilesystemService
 {
+    private const int RecursivePatternPrefixLength = 3; // Length of "**/" prefix
     private readonly SafeFilesystemOptions _options;
     private readonly string _normalizedWorkspaceRoot;
 
@@ -363,7 +364,7 @@ public sealed class SafeFilesystemService
             if (pattern.StartsWith("**/"))
             {
                 // Recursive pattern: check if any segment matches (case-insensitive)
-                var segmentPattern = pattern[3..];
+                var segmentPattern = pattern[RecursivePatternPrefixLength..];
                 if (pathSegments.Any(s => s.Equals(segmentPattern, StringComparison.OrdinalIgnoreCase)))
                 {
                     return true;
