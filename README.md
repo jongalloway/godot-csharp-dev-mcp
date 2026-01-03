@@ -45,4 +45,35 @@ See the [PRD](./docs/PRD.md) (or issue #1) for the roadmap, architecture, and pl
 
 ---
 
+## 🏗️ Solution Layout
+
+The repository uses a standard .NET solution structure:
+
+```
+GodotCSharpDevMcp.sln          # Main solution file
+├── src/
+│   ├── GodotCSharpDevMcp.Server/   # MCP server host (console app)
+│   └── GodotCSharpDevMcp.Core/     # Core library for shared logic
+├── tests/
+│   └── GodotCSharpDevMcp.Tests/    # Unit tests (xUnit)
+└── Directory.Build.props           # Shared build settings
+```
+
+### Building and Testing
+
+```bash
+# Restore dependencies
+dotnet restore
+
+# Build the solution
+dotnet build --configuration Release
+
+# Run tests
+dotnet test --configuration Release
+```
+
+All projects target **.NET 8.0 (LTS)** with nullable reference types enabled, implicit usings, and warnings treated as errors for code quality.
+
+---
+
 ## 🛠 Planned
