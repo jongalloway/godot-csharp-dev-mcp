@@ -5,7 +5,7 @@ This project provides tools for project scaffolding, build/export automation, st
 
 This server **does not** provide runtime debugging or scene‑tree inspection.  
 For runtime‑focused MCP tooling, see the excellent community project  
-**godot4-runtime-mcp**: https://github.com/minghuiliu/godot4-runtime-mcp
+**godot4-runtime-mcp**: <https://github.com/minghuiliu/godot4-runtime-mcp>
 
 ---
 
@@ -44,6 +44,24 @@ Early development.
 See the [PRD](./docs/PRD.md) (or issue #1) for the roadmap, architecture, and planned features.
 
 ---
+
+
+## 🎯 Godot .NET / C# Compatibility Notes
+
+This repo uses **.NET 10** for the MCP server itself (a standalone tool you run from the command line). That’s generally fine because the server runs **outside** of Godot.
+
+However, anything that must be loaded/executed **by Godot** (for example: the generated Godot game project, or any optional editor plugin code) must target the **.NET runtime that your chosen Godot version supports**.
+
+Practical implications:
+
+- The MCP server can target newer .NET because Godot does not load the server assembly.
+- Tools that **scaffold a Godot C# project** should default to a Godot-supported target framework (and optionally a pinned `LangVersion`), not necessarily `net10.0`.
+- If/when we add an editor plugin, that plugin (and any shared libraries it loads) should target a Godot-supported framework.
+
+Official references:
+
+- Godot C# docs: <https://docs.godotengine.org/en/stable/tutorials/scripting/c_sharp/index.html#doc-c-sharp>
+- Godot feature/support matrix (including scripting): <https://docs.godotengine.org/en/stable/about/list_of_features.html#scripting>
 
 ## 🏗️ Solution Layout
 
