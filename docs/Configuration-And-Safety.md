@@ -76,9 +76,9 @@ The `PathValidator` class provides comprehensive path validation:
 
 3. **Pattern Matching**
    - Glob patterns are matched against relative paths from workspace root
-   - Patterns support standard glob syntax: `*`, `**`, `?`
+   - Patterns support standard glob syntax: `*`, `**`
    - Denylist patterns are checked before allowlist patterns
-   - Both the relative path and full path are checked for matches
+   - Only the normalized relative path from the workspace root is checked for matches
 
 ### Error Handling
 
@@ -224,7 +224,7 @@ var relativePath = validator.ValidatePath("../outside.txt"); // Throws SecurityE
 The workspace root acts as a security boundary:
 - All file operations are confined to this directory
 - Path traversal attacks are mitigated via path normalization (e.g., resolving `.` and `..`)
-- **Note**: Symbolic links are NOT automatically resolved. Path.GetFullPath only resolves relative paths and directory traversal sequences. Symlinks pointing outside the workspace could bypass isolation. Applications should handle symlinks explicitly if needed (e.g., using FileInfo.LinkTarget on .NET 6+).
+- **Symlink Protection**: Symbolic links are resolved to their final target, and any path whose resolved target is outside the workspace root is rejected. This prevents attackers from using symlinks (e.g., a `link-to-etc` symlink inside the workspace pointing to `/etc/passwd`) to escape the workspace boundary. On .NET 6+, this uses `FileInfo.LinkTarget` and `DirectoryInfo.LinkTarget` APIs to detect and resolve symlinks before performing file operations.
 
 ### Platform Differences
 
@@ -250,7 +250,7 @@ The implementation includes comprehensive unit tests covering:
 - Path normalization (cross-platform)
 - Workspace boundary enforcement
 - Path traversal prevention
-- Pattern matching (wildcards, recursive, single char)
+- Pattern matching (wildcards, recursive)
 - Read-only mode enforcement
 - File size limit validation
 - Error code consistency

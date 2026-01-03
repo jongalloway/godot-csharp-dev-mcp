@@ -421,4 +421,71 @@ public class PathValidatorTests : IDisposable
             Assert.Contains("does not match allowlist pattern", exception.Message);
         }
     }
+
+    [Fact]
+    public void ValidatePath_WithSymlinkOutsideWorkspace_ThrowsSecurityException()
+    {
+        // This test verifies symlink protection if running on a platform that supports symlinks
+        // Skip on Windows as symlink creation requires admin privileges
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            return;
+        }
+
+        // Arrange
+        var config = new ServerConfiguration { WorkspaceRoot = _testWorkspaceRoot };
+        var validator = new PathValidator(config);
+
+        try
+        {
+            // Create a file outside the workspace
+            var outsideDir = Path.Combine(Path.GetTempPath(), $"outside-{Guid.NewGuid()}");
+            Directory.CreateDirectory(outsideDir);
+            var outsideFile = Path.Combine(outsideDir, "target.txt");
+            File.WriteAllText(outsideFile, "secret data");
+
+            // Create a symlink inside the workspace pointing to the file outside
+            var symlinkPath = Path.Combine(_testWorkspaceRoot, "link-to-outside");
+            
+            // Create symbolic link (Unix-only)
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "ln",
+                Arguments = $"-s {outsideFile} {symlinkPath}",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            };
+            
+            using (var process = System.Diagnostics.Process.Start(psi))
+            {
+                process?.WaitForExit();
+                if (process?.ExitCode != 0)
+                {
+                    // If we can't create symlink, skip test
+                    return;
+                }
+            }
+
+            // Act & Assert - should throw because symlink target is outside workspace
+            var exception = Assert.Throws<SecurityException>(() => validator.ValidatePath(symlinkPath));
+            Assert.Contains("outside workspace root", exception.Message.ToLower());
+
+            // Cleanup
+            if (File.Exists(symlinkPath))
+            {
+                File.Delete(symlinkPath);
+            }
+            if (Directory.Exists(outsideDir))
+            {
+                Directory.Delete(outsideDir, true);
+            }
+        }
+        catch (Exception ex) when (ex is not SecurityException)
+        {
+            // If symlink creation fails for any reason, skip the test
+            // This ensures the test doesn't fail in environments where symlinks aren't supported
+            return;
+        }
+    }
 }

@@ -97,6 +97,19 @@ public sealed class PathValidator
             throw new SecurityException($"Path does not exist: {path}");
         }
 
+        // Resolve symlinks to prevent workspace escape
+        // If the path exists, check if it's a symlink and ensure the target is within workspace
+        if (File.Exists(normalizedPath) || Directory.Exists(normalizedPath))
+        {
+            string resolvedPath = ResolveSymlinks(normalizedPath);
+            if (!IsWithinWorkspace(resolvedPath))
+            {
+                throw new SecurityException(
+                    $"Access denied: Symlink target is outside workspace root. Path: {path}, Target: {resolvedPath}");
+            }
+            normalizedPath = resolvedPath;
+        }
+
         return normalizedPath;
     }
 
@@ -168,8 +181,7 @@ public sealed class PathValidator
     /// </summary>
     private bool IsWithinWorkspace(string normalizedPath)
     {
-        // The path must start with the workspace root
-        // We use StartsWith with the appropriate comparison for the platform
+        // Paths are normalized by NormalizePath, so we can safely use Ordinal comparison here
         return normalizedPath.StartsWith(_normalizedWorkspaceRoot, StringComparison.Ordinal) &&
                (normalizedPath.Length == _normalizedWorkspaceRoot.Length ||
                 normalizedPath[_normalizedWorkspaceRoot.Length] == Path.DirectorySeparatorChar);
@@ -212,5 +224,62 @@ public sealed class PathValidator
             return relativePath;
         }
         return normalizedPath;
+    }
+
+    /// <summary>
+    /// Resolves symbolic links in a path to their final target.
+    /// Returns the normalized path of the final target.
+    /// </summary>
+    /// <param name="path">The path to resolve.</param>
+    /// <returns>The normalized path after resolving all symlinks.</returns>
+    private string ResolveSymlinks(string path)
+    {
+        try
+        {
+            // Check if it's a file
+            if (File.Exists(path))
+            {
+                var fileInfo = new FileInfo(path);
+                // On .NET 6+, LinkTarget property is available for symlink detection
+                if (fileInfo.LinkTarget != null)
+                {
+                    // Resolve the link target
+                    string target = fileInfo.LinkTarget;
+                    // Make it absolute if relative
+                    if (!Path.IsPathFullyQualified(target))
+                    {
+                        target = Path.GetFullPath(target, Path.GetDirectoryName(path) ?? _configuration.WorkspaceRoot);
+                    }
+                    // Recursively resolve in case of chained symlinks
+                    return NormalizePath(ResolveSymlinks(target));
+                }
+            }
+            // Check if it's a directory
+            else if (Directory.Exists(path))
+            {
+                var dirInfo = new DirectoryInfo(path);
+                // On .NET 6+, LinkTarget property is available for symlink detection
+                if (dirInfo.LinkTarget != null)
+                {
+                    // Resolve the link target
+                    string target = dirInfo.LinkTarget;
+                    // Make it absolute if relative
+                    if (!Path.IsPathFullyQualified(target))
+                    {
+                        target = Path.GetFullPath(target, Path.GetDirectoryName(path) ?? _configuration.WorkspaceRoot);
+                    }
+                    // Recursively resolve in case of chained symlinks
+                    return NormalizePath(ResolveSymlinks(target));
+                }
+            }
+
+            // Not a symlink or path doesn't exist yet (which is fine for new files)
+            return NormalizePath(path);
+        }
+        catch (Exception ex)
+        {
+            // If we can't determine symlink status, be conservative and reject
+            throw new SecurityException($"Unable to verify path safety due to symlink resolution error: {ex.Message}", ex);
+        }
     }
 }
