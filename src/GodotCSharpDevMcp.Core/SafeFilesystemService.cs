@@ -334,9 +334,20 @@ public sealed class SafeFilesystemService
     private bool IsPathInWorkspace(string normalizedPath)
     {
         // Both paths should already be normalized
-        return normalizedPath.StartsWith(_normalizedWorkspaceRoot, StringComparison.Ordinal)
-            && (normalizedPath.Length == _normalizedWorkspaceRoot.Length
-                || normalizedPath[_normalizedWorkspaceRoot.Length] == Path.DirectorySeparatorChar);
+        // Check if path starts with workspace root
+        if (!normalizedPath.StartsWith(_normalizedWorkspaceRoot, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // If lengths are equal, paths must be identical
+        if (normalizedPath.Length == _normalizedWorkspaceRoot.Length)
+        {
+            return normalizedPath.Equals(_normalizedWorkspaceRoot, StringComparison.Ordinal);
+        }
+
+        // Path is longer, ensure next character is directory separator
+        return normalizedPath[_normalizedWorkspaceRoot.Length] == Path.DirectorySeparatorChar;
     }
 
     /// <summary>
@@ -352,7 +363,7 @@ public sealed class SafeFilesystemService
             if (pattern.StartsWith("**/"))
             {
                 // Recursive pattern: check if any segment matches (case-insensitive)
-                var segmentPattern = pattern.Substring(3);
+                var segmentPattern = pattern[3..];
                 if (pathSegments.Any(s => s.Equals(segmentPattern, StringComparison.OrdinalIgnoreCase)))
                 {
                     return true;

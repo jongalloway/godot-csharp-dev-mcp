@@ -18,14 +18,13 @@ public sealed class SafeFilesystemOptions
     /// <summary>
     /// Default directory exclusion patterns (glob-style).
     /// Defaults to .git, bin, obj, and other common build/temporary directories.
+    /// Pattern matching is case-insensitive.
     /// </summary>
     public IReadOnlyList<string> DefaultExcludePatterns { get; init; } = new[]
     {
         ".git",
         "**/bin",
         "**/obj",
-        "**/[Bb]in",
-        "**/[Oo]bj",
         ".vs",
         ".vscode",
         "node_modules",
