@@ -46,8 +46,9 @@ public sealed class ToolError
     /// </summary>
     public static ToolError FromException(Exception exception, bool includeStackTrace = false)
     {
-        var details = includeStackTrace
-            ? new { exception.StackTrace }
+        var stackTrace = exception.StackTrace;
+        var details = includeStackTrace && !string.IsNullOrEmpty(stackTrace)
+            ? new { StackTrace = stackTrace }
             : null;
 
         return new ToolError

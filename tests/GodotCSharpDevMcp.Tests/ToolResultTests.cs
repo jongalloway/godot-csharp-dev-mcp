@@ -8,20 +8,22 @@ namespace GodotCSharpDevMcp.Tests;
 /// </summary>
 public class ToolResultTests
 {
+    private sealed record TestData(int Value);
+
     [Fact]
     public void ToolResult_Ok_CreatesSuccessResult()
     {
         // Arrange
-        var data = new { Value = 42 };
+        var data = new TestData(42);
 
         // Act
-        var result = ToolResult<object>.Ok(data);
+        var result = ToolResult<TestData>.Ok(data);
 
         // Assert
         Assert.True(result.Success);
         Assert.NotNull(result.Data);
         Assert.Null(result.Error);
-        Assert.Equal(42, ((dynamic)result.Data).Value);
+        Assert.Equal(42, result.Data.Value);
     }
 
     [Fact]
@@ -100,7 +102,15 @@ public class ToolResultTests
     public void ToolResult_Fail_WithExceptionAndStackTrace_IncludesStackTrace()
     {
         // Arrange
-        var exception = new InvalidOperationException("Test exception");
+        Exception exception;
+        try
+        {
+            throw new InvalidOperationException("Test exception");
+        }
+        catch (Exception ex)
+        {
+            exception = ex;
+        }
 
         // Act
         var result = ToolResult<object>.Fail(exception, includeStackTrace: true);
@@ -219,7 +229,15 @@ public class ToolResultTests
     public void ToolError_FromException_WithStackTrace_IncludesStackTrace()
     {
         // Arrange
-        var exception = new InvalidOperationException("Test error");
+        Exception exception;
+        try
+        {
+            throw new InvalidOperationException("Test error");
+        }
+        catch (Exception ex)
+        {
+            exception = ex;
+        }
 
         // Act
         var error = ToolError.FromException(exception, includeStackTrace: true);

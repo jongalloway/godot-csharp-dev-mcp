@@ -140,8 +140,8 @@ The optional `details` field can contain structured information to help diagnose
     "code": "PathOutsideWorkspace",
     "message": "Path is outside workspace boundary",
     "details": {
-      "requestedPath": "/forbidden/path",
-      "workspaceRoot": "/allowed/workspace"
+      "RequestedPath": "/forbidden/path",
+      "WorkspaceRoot": "/allowed/workspace"
     }
   }
 }
