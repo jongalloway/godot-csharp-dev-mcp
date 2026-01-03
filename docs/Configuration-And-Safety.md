@@ -222,8 +222,8 @@ var relativePath = validator.ValidatePath("../outside.txt"); // Throws SecurityE
 
 The workspace root acts as a security boundary:
 - All file operations are confined to this directory
-- Path traversal attacks are prevented
-- Symbolic links are resolved (follow the real path)
+- Path traversal attacks are mitigated via path normalization (e.g., resolving `.` and `..`)
+- **Note**: Symbolic links are NOT automatically resolved. Path.GetFullPath only resolves relative paths and directory traversal sequences. Symlinks pointing outside the workspace could bypass isolation. Applications should handle symlinks explicitly if needed (e.g., using FileInfo.LinkTarget on .NET 6+).
 
 ### Platform Differences
 

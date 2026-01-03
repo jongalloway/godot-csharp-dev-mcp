@@ -11,9 +11,13 @@ namespace GodotCSharpDevMcp.Core.Security;
 /// </summary>
 public sealed class PathValidator
 {
+    // Cache with size limit to prevent unbounded memory growth
     private static readonly ConcurrentDictionary<string, Regex> _regexCache = new();
+    private const int MaxCacheSize = 100;
+    
     private readonly ServerConfiguration _configuration;
     private readonly string _normalizedWorkspaceRoot;
+    private readonly bool _isWindows;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PathValidator"/> class.
@@ -23,6 +27,7 @@ public sealed class PathValidator
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _configuration.Validate();
+        _isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
         _normalizedWorkspaceRoot = NormalizePath(_configuration.WorkspaceRoot);
     }
 
@@ -159,15 +164,8 @@ public sealed class PathValidator
         // Get the relative path from workspace root for pattern matching
         string relativePath = GetRelativePath(normalizedPath);
 
-        foreach (var pattern in patterns)
-        {
-            if (MatchesGlobPattern(relativePath, pattern) || MatchesGlobPattern(normalizedPath, pattern))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return patterns.Any(pattern => 
+            MatchesGlobPattern(relativePath, pattern) || MatchesGlobPattern(normalizedPath, pattern));
     }
 
     /// <summary>
@@ -192,22 +190,45 @@ public sealed class PathValidator
     /// Matches a path against a glob-style pattern.
     /// Supports: * (any characters), ** (any directories), ? (single character).
     /// </summary>
-    private static bool MatchesGlobPattern(string path, string pattern)
+    private bool MatchesGlobPattern(string path, string pattern)
     {
         // Normalize path separators in the pattern
         pattern = pattern.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
         
-        // Convert glob pattern to regex
-        string regexPattern = "^" + Regex.Escape(pattern)
-            .Replace("\\*\\*/", ".*(?:[\\\\/]|$)") // ** matches any directories (with optional trailing separator)
-            .Replace("\\*\\*", ".*") // ** at end matches anything
-            .Replace("\\*", "[^\\\\/]*") // * matches any characters except directory separators
-            .Replace("\\?", ".") // ? matches single character
-            + "$";
+        // Convert glob pattern to regex with proper ordering to handle overlapping patterns like **/**
+        var escaped = Regex.Escape(pattern);
+        
+        // Process ** before * to avoid consuming parts needed for ** matching
+        // Replace **/ first (matches any directories with separator)
+        escaped = escaped.Replace("\\*\\*" + Regex.Escape(Path.DirectorySeparatorChar.ToString()), ".*(?:[\\\\/]|$)");
+        // Replace ** at end or standalone (matches anything)
+        escaped = escaped.Replace("\\*\\*", ".*");
+        // Now replace single * (matches non-separator characters)
+        escaped = escaped.Replace("\\*", "[^\\\\/]*");
+        // Replace ? (matches single character)
+        escaped = escaped.Replace("\\?", ".");
+        
+        string regexPattern = "^" + escaped + "$";
+
+        // Build cache key that includes case-sensitivity flag
+        string cacheKey = _isWindows ? $"i:{regexPattern}" : regexPattern;
+
+        // Check cache size and clear if too large (simple eviction strategy)
+        if (_regexCache.Count > MaxCacheSize)
+        {
+            _regexCache.Clear();
+        }
 
         // Use cached regex for better performance
-        var regex = _regexCache.GetOrAdd(regexPattern, 
-            static pattern => new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled));
+        // Case-insensitive on Windows, case-sensitive on Unix (matches path normalization)
+        var options = RegexOptions.CultureInvariant | RegexOptions.Compiled;
+        if (_isWindows)
+        {
+            options |= RegexOptions.IgnoreCase;
+        }
+
+        var regex = _regexCache.GetOrAdd(cacheKey, 
+            _ => new Regex(regexPattern, options));
         
         return regex.IsMatch(path);
     }

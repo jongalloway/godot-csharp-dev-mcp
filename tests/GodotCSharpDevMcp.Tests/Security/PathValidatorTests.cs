@@ -391,4 +391,48 @@ public class PathValidatorTests : IDisposable
         Assert.NotNull(validator.ValidatePath(Path.Combine(_testWorkspaceRoot, "file1.txt")));
         Assert.NotNull(validator.ValidatePath(Path.Combine(_testWorkspaceRoot, "fileA.txt")));
     }
+
+    [Fact]
+    public void GlobPattern_OverlappingWildcards_MatchesCorrectly()
+    {
+        // Test for patterns like **/** which have overlapping wildcards
+        // Arrange
+        var config = new ServerConfiguration
+        {
+            WorkspaceRoot = _testWorkspaceRoot,
+            AllowlistPatterns = new[] { "**/**" }
+        };
+        var validator = new PathValidator(config);
+        var deepPath = Path.Combine(_testWorkspaceRoot, "dir1", "dir2", "file.txt");
+
+        // Act & Assert - should match any file in any subdirectory
+        Assert.NotNull(validator.ValidatePath(deepPath));
+    }
+
+    [Fact]
+    public void GlobPattern_CaseSensitivity_MatchesPlatformBehavior()
+    {
+        // Verify that pattern matching follows platform case sensitivity
+        // Arrange
+        var config = new ServerConfiguration
+        {
+            WorkspaceRoot = _testWorkspaceRoot,
+            AllowlistPatterns = new[] { "*.CS" }
+        };
+        var validator = new PathValidator(config);
+        var testFile = Path.Combine(_testWorkspaceRoot, "test.cs");
+
+        // Act
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            // Windows: case-insensitive, should match
+            Assert.NotNull(validator.ValidatePath(testFile));
+        }
+        else
+        {
+            // Unix: case-sensitive, should NOT match
+            var exception = Assert.Throws<SecurityException>(() => validator.ValidatePath(testFile));
+            Assert.Contains("does not match allowlist pattern", exception.Message);
+        }
+    }
 }
