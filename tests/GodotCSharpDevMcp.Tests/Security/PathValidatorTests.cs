@@ -377,22 +377,6 @@ public class PathValidatorTests : IDisposable
     }
 
     [Fact]
-    public void GlobPattern_QuestionMarkMatches()
-    {
-        // Arrange
-        var config = new ServerConfiguration
-        {
-            WorkspaceRoot = _testWorkspaceRoot,
-            AllowlistPatterns = new[] { "file?.txt" }
-        };
-        var validator = new PathValidator(config);
-
-        // Act & Assert
-        Assert.NotNull(validator.ValidatePath(Path.Combine(_testWorkspaceRoot, "file1.txt")));
-        Assert.NotNull(validator.ValidatePath(Path.Combine(_testWorkspaceRoot, "fileA.txt")));
-    }
-
-    [Fact]
     public void GlobPattern_OverlappingWildcards_MatchesCorrectly()
     {
         // Test for patterns like **/** which have overlapping wildcards

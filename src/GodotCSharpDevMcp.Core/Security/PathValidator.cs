@@ -1,8 +1,7 @@
-using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using GodotCSharpDevMcp.Core.Configuration;
 using GodotCSharpDevMcp.Core.Exceptions;
+using Microsoft.Extensions.FileSystemGlobbing;
 
 namespace GodotCSharpDevMcp.Core.Security;
 
@@ -11,13 +10,10 @@ namespace GodotCSharpDevMcp.Core.Security;
 /// </summary>
 public sealed class PathValidator
 {
-    // Cache with size limit to prevent unbounded memory growth
-    private static readonly ConcurrentDictionary<string, Regex> _regexCache = new();
-    private const int MaxCacheSize = 100;
-    
     private readonly ServerConfiguration _configuration;
     private readonly string _normalizedWorkspaceRoot;
-    private readonly bool _isWindows;
+    private readonly Matcher? _allowlistMatcher;
+    private readonly Matcher? _denylistMatcher;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PathValidator"/> class.
@@ -27,8 +23,31 @@ public sealed class PathValidator
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _configuration.Validate();
-        _isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
         _normalizedWorkspaceRoot = NormalizePath(_configuration.WorkspaceRoot);
+
+        // Initialize glob matchers if patterns are provided
+        if (_configuration.AllowlistPatterns != null && _configuration.AllowlistPatterns.Count > 0)
+        {
+            _allowlistMatcher = new Matcher(GetStringComparison());
+            _allowlistMatcher.AddIncludePatterns(_configuration.AllowlistPatterns);
+        }
+
+        if (_configuration.DenylistPatterns != null && _configuration.DenylistPatterns.Count > 0)
+        {
+            _denylistMatcher = new Matcher(GetStringComparison());
+            _denylistMatcher.AddIncludePatterns(_configuration.DenylistPatterns);
+        }
+    }
+
+    /// <summary>
+    /// Gets the appropriate string comparison mode for the current platform.
+    /// </summary>
+    private static StringComparison GetStringComparison()
+    {
+        // Windows is case-insensitive, Unix is case-sensitive
+        return RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
     }
 
     /// <summary>
@@ -61,13 +80,13 @@ public sealed class PathValidator
         }
 
         // Check against denylist patterns (takes precedence)
-        if (_configuration.DenylistPatterns != null && MatchesAnyPattern(normalizedPath, _configuration.DenylistPatterns))
+        if (MatchesAnyPattern(normalizedPath, _denylistMatcher))
         {
             throw new SecurityException($"Access denied: Path matches denylist pattern. Path: {path}");
         }
 
         // Check against allowlist patterns if configured
-        if (_configuration.AllowlistPatterns != null && !MatchesAnyPattern(normalizedPath, _configuration.AllowlistPatterns))
+        if (_allowlistMatcher != null && !MatchesAnyPattern(normalizedPath, _allowlistMatcher))
         {
             throw new SecurityException($"Access denied: Path does not match allowlist pattern. Path: {path}");
         }
@@ -159,13 +178,22 @@ public sealed class PathValidator
     /// <summary>
     /// Checks if a path matches any of the specified glob patterns.
     /// </summary>
-    private bool MatchesAnyPattern(string normalizedPath, IReadOnlyList<string> patterns)
+    private bool MatchesAnyPattern(string normalizedPath, Matcher? matcher)
     {
+        if (matcher == null)
+        {
+            return false;
+        }
+
         // Get the relative path from workspace root for pattern matching
         string relativePath = GetRelativePath(normalizedPath);
+        
+        // FileSystemGlobbing expects forward slashes for patterns
+        relativePath = relativePath.Replace(Path.DirectorySeparatorChar, '/');
 
-        return patterns.Any(pattern => 
-            MatchesGlobPattern(relativePath, pattern) || MatchesGlobPattern(normalizedPath, pattern));
+        // Match against patterns
+        var result = matcher.Match(relativePath);
+        return result.HasMatches;
     }
 
     /// <summary>
@@ -184,52 +212,5 @@ public sealed class PathValidator
             return relativePath;
         }
         return normalizedPath;
-    }
-
-    /// <summary>
-    /// Matches a path against a glob-style pattern.
-    /// Supports: * (any characters), ** (any directories), ? (single character).
-    /// </summary>
-    private bool MatchesGlobPattern(string path, string pattern)
-    {
-        // Normalize path separators in the pattern
-        pattern = pattern.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-        
-        // Convert glob pattern to regex with proper ordering to handle overlapping patterns like **/**
-        var escaped = Regex.Escape(pattern);
-        
-        // Process ** before * to avoid consuming parts needed for ** matching
-        // Replace **/ first (matches any directories with separator)
-        escaped = escaped.Replace("\\*\\*" + Regex.Escape(Path.DirectorySeparatorChar.ToString()), ".*(?:[\\\\/]|$)");
-        // Replace ** at end or standalone (matches anything)
-        escaped = escaped.Replace("\\*\\*", ".*");
-        // Now replace single * (matches non-separator characters)
-        escaped = escaped.Replace("\\*", "[^\\\\/]*");
-        // Replace ? (matches single character)
-        escaped = escaped.Replace("\\?", ".");
-        
-        string regexPattern = "^" + escaped + "$";
-
-        // Build cache key that includes case-sensitivity flag
-        string cacheKey = _isWindows ? $"i:{regexPattern}" : regexPattern;
-
-        // Check cache size and clear if too large (simple eviction strategy)
-        if (_regexCache.Count > MaxCacheSize)
-        {
-            _regexCache.Clear();
-        }
-
-        // Use cached regex for better performance
-        // Case-insensitive on Windows, case-sensitive on Unix (matches path normalization)
-        var options = RegexOptions.CultureInvariant | RegexOptions.Compiled;
-        if (_isWindows)
-        {
-            options |= RegexOptions.IgnoreCase;
-        }
-
-        var regex = _regexCache.GetOrAdd(cacheKey, 
-            _ => new Regex(regexPattern, options));
-        
-        return regex.IsMatch(path);
     }
 }

@@ -39,7 +39,8 @@ The `ServerConfiguration` class defines all safety boundaries and operational li
   - Type: `IReadOnlyList<string>?`
   - Default: `null` (all files allowed)
   - Description: Optional glob patterns that files must match to be accessed.
-  - Pattern syntax: Supports `*` (wildcard), `**` (recursive), `?` (single char)
+  - Pattern syntax: Supports `*` (wildcard) and `**` (recursive directory matching)
+  - Note: Uses Microsoft.Extensions.FileSystemGlobbing which does not support `?` for single character matching
   - Examples:
     - `*.cs` - Only C# files
     - `**/*.tscn` - Scene files in any subdirectory
