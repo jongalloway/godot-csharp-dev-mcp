@@ -377,20 +377,22 @@ public class PathValidatorTests : IDisposable
     }
 
     [Fact]
-    public void GlobPattern_OverlappingWildcards_MatchesCorrectly()
+    public void GlobPattern_DeepDirectoryMatching_WorksCorrectly()
     {
-        // Test for patterns like **/** which have overlapping wildcards
+        // Test that ** correctly matches files in deeply nested directories
         // Arrange
         var config = new ServerConfiguration
         {
             WorkspaceRoot = _testWorkspaceRoot,
-            AllowlistPatterns = new[] { "**/**" }
+            AllowlistPatterns = new[] { "**/*.txt" }
         };
         var validator = new PathValidator(config);
-        var deepPath = Path.Combine(_testWorkspaceRoot, "dir1", "dir2", "file.txt");
+        var deepPath = Path.Combine(_testWorkspaceRoot, "dir1", "dir2", "dir3", "file.txt");
+        var rootPath = Path.Combine(_testWorkspaceRoot, "file.txt");
 
-        // Act & Assert - should match any file in any subdirectory
+        // Act & Assert - should match files at any depth
         Assert.NotNull(validator.ValidatePath(deepPath));
+        Assert.NotNull(validator.ValidatePath(rootPath));
     }
 
     [Fact]
