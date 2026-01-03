@@ -100,4 +100,73 @@ dotnet test ./GodotCSharpDevMcp.slnx --configuration Release
 
 ---
 
+## 📋 Tool Result Format
+
+All MCP tools in this server use a standardized result envelope to ensure consistent, machine-readable responses.
+
+### Success Response
+
+When a tool executes successfully, it returns a result with `success: true` and the data:
+
+```json
+{
+  "success": true,
+  "data": {
+    // Tool-specific response data
+  }
+}
+```
+
+### Error Response
+
+When a tool fails, it returns a result with `success: false` and an error object:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "InvalidInput",
+    "message": "Human-readable error description",
+    "details": {
+      // Optional structured details for debugging
+    }
+  }
+}
+```
+
+### Error Codes
+
+The server defines standard error codes for common failure scenarios:
+
+| Code | Description |
+|------|-------------|
+| `InvalidInput` | Invalid input parameters provided to the tool |
+| `PathOutsideWorkspace` | Requested path is outside the workspace boundary |
+| `ReadOnlyMode` | Operation failed because server is in read-only mode |
+| `NotFound` | Requested resource was not found |
+| `ExternalToolFailed` | An external tool (MSBuild, Godot CLI, etc.) failed |
+| `InternalError` | An unexpected internal error occurred |
+
+### Error Details
+
+The optional `details` field can contain structured information to help diagnose failures:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "PathOutsideWorkspace",
+    "message": "Path is outside workspace boundary",
+    "details": {
+      "RequestedPath": "/forbidden/path",
+      "WorkspaceRoot": "/allowed/workspace"
+    }
+  }
+}
+```
+
+**Note:** Stack traces are not included by default. They may be enabled via server configuration for debugging, but production deployments should keep them disabled to avoid leaking sensitive information.
+
+---
+
 ## 🛠 Planned
