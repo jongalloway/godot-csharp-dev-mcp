@@ -276,10 +276,11 @@ public sealed class PathValidator
             // Not a symlink or path doesn't exist yet (which is fine for new files)
             return NormalizePath(path);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             // If we can't determine symlink status, be conservative and reject
-            throw new SecurityException($"Unable to verify path safety due to symlink resolution error: {ex.Message}", ex);
+            // Don't expose inner exception details for security reasons
+            throw new SecurityException("Unable to verify path safety. The path may contain symbolic links that cannot be resolved.");
         }
     }
 }
