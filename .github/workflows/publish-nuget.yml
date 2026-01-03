@@ -153,7 +153,7 @@ jobs:
             --skip-duplicate
 
       - name: Upload package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: nupkg
           path: ./artifacts/*.nupkg
