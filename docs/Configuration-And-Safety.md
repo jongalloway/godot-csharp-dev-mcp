@@ -40,7 +40,7 @@ The `ServerConfiguration` class defines all safety boundaries and operational li
   - Default: `null` (all files allowed)
   - Description: Optional glob patterns that files must match to be accessed.
   - Pattern syntax: Supports `*` (wildcard) and `**` (recursive directory matching)
-  - Note: Uses Microsoft.Extensions.FileSystemGlobbing which does not support `?` for single character matching
+  - Note: Uses Microsoft.Extensions.FileSystemGlobbing which does not support `?` for single character matching. See [Known Limitations](./Known-Limitations.md#glob-pattern-single-character-wildcard--not-supported) for details and workarounds.
   - Examples:
     - `*.cs` - Only C# files
     - `**/*.tscn` - Scene files in any subdirectory
