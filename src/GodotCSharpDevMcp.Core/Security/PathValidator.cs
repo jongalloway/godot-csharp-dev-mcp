@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using GodotCSharpDevMcp.Core.Configuration;
@@ -10,6 +11,7 @@ namespace GodotCSharpDevMcp.Core.Security;
 /// </summary>
 public sealed class PathValidator
 {
+    private static readonly ConcurrentDictionary<string, Regex> _regexCache = new();
     private readonly ServerConfiguration _configuration;
     private readonly string _normalizedWorkspaceRoot;
 
@@ -175,11 +177,11 @@ public sealed class PathValidator
     {
         if (normalizedPath.StartsWith(_normalizedWorkspaceRoot, StringComparison.Ordinal))
         {
-            var relativePath = normalizedPath.Substring(_normalizedWorkspaceRoot.Length);
+            var relativePath = normalizedPath[_normalizedWorkspaceRoot.Length..];
             // Remove leading directory separator
             if (relativePath.Length > 0 && relativePath[0] == Path.DirectorySeparatorChar)
             {
-                relativePath = relativePath.Substring(1);
+                relativePath = relativePath[1..];
             }
             return relativePath;
         }
@@ -197,13 +199,16 @@ public sealed class PathValidator
         
         // Convert glob pattern to regex
         string regexPattern = "^" + Regex.Escape(pattern)
-            .Replace("\\*\\*/", ".*[\\\\/]") // ** matches any directories
+            .Replace("\\*\\*/", ".*(?:[\\\\/]|$)") // ** matches any directories (with optional trailing separator)
             .Replace("\\*\\*", ".*") // ** at end matches anything
             .Replace("\\*", "[^\\\\/]*") // * matches any characters except directory separators
             .Replace("\\?", ".") // ? matches single character
             + "$";
 
-        var regex = new Regex(regexPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        // Use cached regex for better performance
+        var regex = _regexCache.GetOrAdd(regexPattern, 
+            static pattern => new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled));
+        
         return regex.IsMatch(path);
     }
 }
