@@ -1,0 +1,67 @@
+name: 'Publish to MCP Registry with Retry'
+description: 'Publishes to MCP Registry with exponential backoff retry logic for eventual consistency issues'
+
+inputs:
+  max-attempts:
+    description: 'Maximum number of retry attempts'
+    required: false
+    default: '8'
+  initial-sleep:
+    description: 'Initial sleep duration in seconds between retries'
+    required: false
+    default: '15'
+  max-sleep:
+    description: 'Maximum sleep duration in seconds between retries'
+    required: false
+    default: '180'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Login to MCP Registry
+      shell: bash
+      run: ./mcp-publisher login github-oidc
+
+    - name: Publish to MCP Registry (with retry)
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        max_attempts=${{ inputs.max-attempts }}
+        sleep_seconds=${{ inputs.initial-sleep }}
+        max_sleep_seconds=${{ inputs.max-sleep }}
+
+        for attempt in $(seq 1 $max_attempts); do
+          echo "Attempt $attempt/$max_attempts to publish to MCP registry"
+
+          set +e
+          ./mcp-publisher publish 2>&1 | tee publish.log
+          exit_code=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$exit_code" -eq 0 ]; then
+            echo "MCP registry publish succeeded"
+            exit 0
+          fi
+
+          if grep -Ei '(exists but version|version.*not.*available|eventual consistency|propagate|propagation delay)' publish.log; then
+            if [ "$attempt" -lt "$max_attempts" ]; then
+              echo "Registry cannot see NuGet version yet; retrying after ${sleep_seconds}s"
+              sleep "$sleep_seconds"
+              sleep_seconds=$(( sleep_seconds * 2 ))
+              if [ "$sleep_seconds" -gt "$max_sleep_seconds" ]; then
+                sleep_seconds="$max_sleep_seconds"
+              fi
+              continue
+            else
+              echo "Registry cannot see NuGet version yet; no retries remaining"
+              exit 1
+            fi
+          fi
+
+          echo "Publish failed with non-retryable error"
+          exit "$exit_code"
+        done
+
+        echo "Reached end of retry loop without a successful publish"
+        exit 1

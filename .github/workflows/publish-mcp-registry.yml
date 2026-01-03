@@ -1,0 +1,115 @@
+name: Publish MCP Registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      packageId:
+        description: "NuGet package ID (e.g., Community.Mcp.DotNet)"
+        required: true
+        type: string
+      packageVersion:
+        description: "NuGet package version to publish (e.g., 1.2.3 or 0.1.0-alpha.1)"
+        required: true
+        type: string
+
+jobs:
+  publish-registry:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write # Required for GitHub OIDC login (mcp-publisher)
+
+    concurrency:
+      group: "publish-mcp-registry-${{ github.repository }}-${{ github.ref }}"
+      cancel-in-progress: false
+
+    env:
+      MCP_PUBLISHER_SHA256: ${{ vars.MCP_PUBLISHER_SHA256 }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare package (wait, download, extract server.json)
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          package_id='${{ inputs.packageId }}'
+          version='${{ inputs.packageVersion }}'
+
+          if [ -z "${package_id:-}" ] || [ -z "${version:-}" ]; then
+            echo "ERROR: packageId and packageVersion inputs are required" >&2
+            exit 1
+          fi
+
+          package_id_lc=$(echo "$package_id" | tr '[:upper:]' '[:lower:]')
+          url="https://api.nuget.org/v3-flatcontainer/${package_id_lc}/${version}/${package_id_lc}.${version}.nupkg"
+
+          echo "Package ID: $package_id"
+          echo "Version: $version"
+          echo "NuGet URL: $url"
+
+          max_attempts=12
+          sleep_seconds=10
+          mkdir -p ./artifacts
+          out="./artifacts/${package_id}.${version}.nupkg"
+
+          for attempt in $(seq 1 $max_attempts); do
+            echo "Attempt $attempt/$max_attempts (sleep=${sleep_seconds}s)"
+
+            if curl -s -f -I "$url" > /dev/null 2>&1; then
+              echo "NuGet is serving ${package_id} ${version}"
+              curl -fsSL "$url" -o "$out"
+              echo "Downloaded to: $out"
+              break
+            fi
+
+            if [ "$attempt" -lt "$max_attempts" ]; then
+              echo "Not visible yet; waiting..."
+              sleep "$sleep_seconds"
+              sleep_seconds=$(( sleep_seconds * 2 ))
+              if [ "$sleep_seconds" -gt 120 ]; then
+                sleep_seconds=120
+              fi
+            fi
+          done
+
+          if [ ! -f "$out" ]; then
+            echo "ERROR: Timed out waiting for NuGet to serve the new version" >&2
+            exit 1
+          fi
+
+          if ! unzip -p "$out" ".mcp/server.json" > /tmp/server.json; then
+            echo "ERROR: Failed to extract .mcp/server.json from package" >&2
+            exit 1
+          fi
+
+          if [ ! -s /tmp/server.json ]; then
+            echo "ERROR: Extracted server.json is empty" >&2
+            exit 1
+          fi
+
+          cp /tmp/server.json ./server.json
+
+          echo "package_id=$package_id" >> "$GITHUB_OUTPUT"
+          echo "package_id_lc=$package_id_lc" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "package_path=$out" >> "$GITHUB_OUTPUT"
+
+      - name: Install MCP Publisher
+        uses: ./.github/actions/install-mcp-publisher
+        with:
+          checksum: ${{ env.MCP_PUBLISHER_SHA256 }}
+
+      - name: Publish to MCP Registry
+        uses: ./.github/actions/publish-mcp-registry
+
+      - name: Cleanup root server.json
+        if: always()
+        shell: bash
+        run: rm -f ./server.json
