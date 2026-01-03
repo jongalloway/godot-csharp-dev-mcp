@@ -65,7 +65,7 @@ GodotCSharpDevMcp.sln          # Main solution file
 - **Microsoft.Extensions.Hosting** (10.0.1): Host infrastructure for the MCP server
 - **xUnit** (2.5.3): Testing framework
 
-All projects target **.NET 8.0 (LTS)** with nullable reference types enabled, implicit usings, and warnings treated as errors for code quality.
+All projects target **.NET 10** with nullable reference types enabled, implicit usings, and warnings treated as errors for code quality.
 
 ### Building and Testing
 
