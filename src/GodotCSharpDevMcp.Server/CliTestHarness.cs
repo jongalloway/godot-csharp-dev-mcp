@@ -136,7 +136,7 @@ public static class CliTestHarness
         var parts = toolName.Split('_');
         var pascalCase = string.Concat(parts
             .Where(p => !string.IsNullOrEmpty(p))
-            .Select(p => char.ToUpper(p[0]) + p.Substring(1)));
+            .Select(p => p.Length > 0 ? char.ToUpper(p[0]) + (p.Length > 1 ? p.Substring(1) : string.Empty) : string.Empty));
         return pascalCase + "Async";
     }
 
@@ -155,13 +155,11 @@ public static class CliTestHarness
         // For relative paths, resolve against workspace root to prevent traversal
         var absoluteLogPath = Path.GetFullPath(logFile, workspaceRoot);
         
-        // Normalize paths for comparison
-        var normalizedWorkspace = Path.GetFullPath(workspaceRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var normalizedLog = Path.GetFullPath(absoluteLogPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-        // Ensure the log file is within workspace when using relative paths
-        if (!normalizedLog.StartsWith(normalizedWorkspace + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
-            !normalizedLog.Equals(normalizedWorkspace, StringComparison.Ordinal))
+        // Use Path.GetRelativePath to check for traversal attempts
+        var relativePath = Path.GetRelativePath(workspaceRoot, absoluteLogPath);
+        
+        // If the relative path starts with "..", it's outside the workspace
+        if (relativePath.StartsWith("..", StringComparison.Ordinal))
         {
             throw new InvalidOperationException($"Log file path '{logFile}' attempts to write outside workspace root. Use an absolute path if this is intentional.");
         }
