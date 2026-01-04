@@ -129,6 +129,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 - `read_file`: Read file contents with range support
 - `write_file`: Write files atomically
 - `search_project`: Search project files for text or regex patterns
+- `create_scene`: Create deterministic Godot scene files (.tscn)
 
 For testing the server manually, you can use any MCP client or send JSON-RPC requests directly via stdin.
 ### CLI Test Harness
@@ -359,6 +360,22 @@ List files in `src/` directory only, max depth 2:
   "maxDepth": 2
 }
 ```
+
+### `create_scene`
+
+Creates deterministic Godot 4 scene files (.tscn) with stable ordering and formatting.
+
+#### Features
+- **Deterministic output**: Same input always produces identical output
+- **Godot 4 format**: Generates valid `.tscn` files using format version 3
+- **Stable ordering**: Nodes and properties sorted alphabetically
+- **Atomic writes**: Uses temp file + move to prevent corruption
+- **Read-only mode protection**: Fails with clear error in read-only mode
+- **Parent directory creation**: Automatically creates parent directories
+- **Workspace boundary enforcement**: Never writes outside the workspace root
+- **Input validation**: Validates node names and types before generation
+
+[Full documentation](./docs/create_scene.md)
 
 #### Configuration
 
