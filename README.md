@@ -1,5 +1,7 @@
 # Godot C# Dev MCP Server
 
+[![Build and Test](https://github.com/jongalloway/godot-csharp-dev-mcp/actions/workflows/build.yml/badge.svg)](https://github.com/jongalloway/godot-csharp-dev-mcp/actions/workflows/build.yml)
+
 A Model Context Protocol (MCP) server focused on **C#‑based Godot 4 development workflows**.  
 This project provides tools for project scaffolding, build/export automation, static analysis, and editor‑level operations — all tailored for C# developers building games with Godot.
 
