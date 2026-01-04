@@ -77,14 +77,11 @@ public sealed partial class TscnParser
                     currentNode.Properties[key] = value;
                 }
             }
-            else if (trimmedLine.StartsWith("[") && !trimmedLine.StartsWith("[node "))
+            else if (trimmedLine.StartsWith("[") && !trimmedLine.StartsWith("[node ") && currentNode != null)
             {
                 // New section (not a node), save current node if any
-                if (currentNode != null)
-                {
-                    nodes.Add(currentNode);
-                    currentNode = null;
-                }
+                nodes.Add(currentNode);
+                currentNode = null;
             }
         }
 
@@ -164,7 +161,13 @@ public sealed partial class TscnParser
 
         // Insert the new node section
         var lines = content.Split('\n').ToList();
-        lines.Insert(insertionIndex, newNodeSection.ToString().TrimEnd('\r', '\n'));
+        var newNodeText = newNodeSection.ToString().TrimEnd('\r', '\n');
+        var newLines = newNodeText.Split('\n', StringSplitOptions.None);
+        // Insert in reverse to preserve order at the insertion index
+        for (var i = newLines.Length - 1; i >= 0; i--)
+        {
+            lines.Insert(insertionIndex, newLines[i]);
+        }
 
         return string.Join('\n', lines);
     }
