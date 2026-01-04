@@ -41,4 +41,28 @@ public interface IFileSystemService
     /// <returns>The absolute path.</returns>
     /// <exception cref="InvalidOperationException">If the resolved path is outside the workspace.</exception>
     string ResolveWorkspacePath(string relativePath);
+
+    /// <summary>
+    /// Reads a file with optional range support and size limits.
+    /// </summary>
+    /// <param name="request">The read file request.</param>
+    /// <param name="maxFileSizeBytes">Maximum file size allowed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The read file response.</returns>
+    Task<ToolResult<ReadFileResponse>> ReadFileAsync(
+        ReadFileRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Writes a file atomically with size validation.
+    /// </summary>
+    /// <param name="request">The write file request.</param>
+    /// <param name="maxFileSizeBytes">Maximum file size allowed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The write file response.</returns>
+    Task<ToolResult<WriteFileResponse>> WriteFileAsync(
+        WriteFileRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default);
 }

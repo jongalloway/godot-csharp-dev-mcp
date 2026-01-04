@@ -199,6 +199,37 @@ Enumerates relevant project files for Godot + C# workflows with filtering, sorti
 - **Workspace boundary enforcement**: Never lists files outside the workspace root
 - **Metadata**: Optional file size and last modified timestamp
 
+[Full documentation](./docs/list_project_files.md)
+
+### `read_file`
+
+Reads file contents as UTF-8 text with support for partial reads, range selection, and size limits.
+
+#### Features
+- **Full file reads**: Read entire file content
+- **Byte range reads**: Read specific byte ranges (offset + length)
+- **Line range reads**: Read specific lines (1-based, inclusive)
+- **Size limits**: Enforces maximum file size limits
+- **UTF-8 validation**: Clearly detects and reports binary files
+- **Workspace boundary enforcement**: Never reads files outside the workspace root
+- **Truncation support**: Optional content truncation with clear indication
+
+[Full documentation](./docs/read_file.md)
+
+### `write_file`
+
+Writes UTF-8 text to a file atomically with size validation and safety guarantees.
+
+#### Features
+- **Atomic writes**: Uses temp file + move to prevent corruption
+- **Read-only mode protection**: Fails with clear error in read-only mode
+- **Size validation**: Enforces maximum file size limits
+- **Parent directory creation**: Optionally creates parent directories
+- **Workspace boundary enforcement**: Never writes files outside the workspace root
+- **UTF-8 encoding**: All content written as UTF-8 text
+
+[Full documentation](./docs/write_file.md)
+
 #### Parameters
 
 ```typescript
@@ -254,9 +285,10 @@ List files in `src/` directory only, max depth 2:
 
 #### Configuration
 
-The workspace root can be set via environment variable:
+Environment variables for all tools:
 - `GODOT_WORKSPACE_ROOT`: Path to the Godot project workspace (default: current directory)
 - `GODOT_WORKSPACE_READONLY`: Set to `true` to enable read-only mode (default: `false`)
+- `GODOT_MAX_FILE_SIZE_BYTES`: Maximum file size for read/write operations in bytes (default: 10485760 = 10 MB)
 
 ---
 
