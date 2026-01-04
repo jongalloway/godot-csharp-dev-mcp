@@ -1220,7 +1220,6 @@ public sealed class FileSystemService : IFileSystemService
         sb.AppendLine();
 
         // Namespace (if provided)
-        var indent = "";
         if (!string.IsNullOrWhiteSpace(@namespace))
         {
             sb.AppendLine($"namespace {@namespace};");
@@ -1228,15 +1227,15 @@ public sealed class FileSystemService : IFileSystemService
         }
 
         // Class declaration (partial class is idiomatic for Godot C#)
-        sb.AppendLine($"{indent}public partial class {className} : {baseType}");
-        sb.AppendLine($"{indent}{{");
+        sb.AppendLine($"public partial class {className} : {baseType}");
+        sb.AppendLine("{");
 
         // _Ready method
         if (generateReady)
         {
-            sb.AppendLine($"{indent}\tpublic override void _Ready()");
-            sb.AppendLine($"{indent}\t{{");
-            sb.AppendLine($"{indent}\t}}");
+            sb.AppendLine("\tpublic override void _Ready()");
+            sb.AppendLine("\t{");
+            sb.AppendLine("\t}");
         }
 
         // _Process method
@@ -1246,12 +1245,12 @@ public sealed class FileSystemService : IFileSystemService
             {
                 sb.AppendLine();
             }
-            sb.AppendLine($"{indent}\tpublic override void _Process(double delta)");
-            sb.AppendLine($"{indent}\t{{");
-            sb.AppendLine($"{indent}\t}}");
+            sb.AppendLine("\tpublic override void _Process(double delta)");
+            sb.AppendLine("\t{");
+            sb.AppendLine("\t}");
         }
 
-        sb.AppendLine($"{indent}}}");
+        sb.AppendLine("}");
 
         return sb.ToString();
     }
