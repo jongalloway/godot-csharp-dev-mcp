@@ -42,9 +42,9 @@ public sealed class SafeFilesystemService
 
     /// <summary>
     /// Validates and resolves a path relative to the workspace root.
-    /// Accepts "." or empty relative paths which resolve to the workspace root itself.
+    /// Accepts "." which resolves to the workspace root itself.
     /// </summary>
-    /// <param name="path">The path to validate (absolute or relative).</param>
+    /// <param name="path">The path to validate (absolute or relative). Cannot be null, empty, or whitespace.</param>
     /// <returns>The normalized absolute path.</returns>
     /// <exception cref="InvalidOperationException">Thrown when path is outside workspace root.</exception>
     public string ValidatePath(string path)
