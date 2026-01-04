@@ -59,7 +59,7 @@ public sealed class FileSystemTools
     [McpServerTool]
     [Description("Write UTF-8 text to a file atomically. " +
                  "Uses atomic write semantics (temp file + move) to prevent corruption. " +
-                 "Enforces configured size limits and fails in read-only mode with read_only_mode error. " +
+                 "Enforces configured size limits and fails in read-only mode with ReadOnlyMode error. " +
                  "Optionally creates parent directories. " +
                  "Never writes outside workspace root.")]
     public async Task<ToolResult<WriteFileResponse>> WriteFileAsync(

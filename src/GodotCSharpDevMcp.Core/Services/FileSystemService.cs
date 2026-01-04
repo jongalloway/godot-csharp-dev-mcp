@@ -333,36 +333,55 @@ public sealed class FileSystemService : IFileSystemService
             }
             else if (useLineRange)
             {
-                // Line range read
+                // Line range read with UTF-8 validation
                 var lines = new List<string>();
                 var startLine = request.StartLine!.Value;
                 var endLine = request.EndLine ?? int.MaxValue;
                 var currentLine = 0;
                 var currentBytes = 0L;
 
-                using var reader = new StreamReader(absolutePath, Encoding.UTF8);
-                string? line;
-
-                while ((line = await reader.ReadLineAsync(cancellationToken)) != null)
+                // Configure encoding to throw on invalid UTF-8
+                var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+                
+                try
                 {
-                    currentLine++;
+                    using var reader = new StreamReader(absolutePath, encoding);
+                    string? line;
 
-                    if (currentLine < startLine)
-                        continue;
-
-                    if (currentLine > endLine)
-                        break;
-
-                    // Check size limit
-                    var lineBytes = Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
-                    if (currentBytes + lineBytes > effectiveMaxBytes)
+                    while ((line = await reader.ReadLineAsync(cancellationToken)) != null)
                     {
-                        isTruncated = true;
-                        break;
-                    }
+                        currentLine++;
 
-                    lines.Add(line);
-                    currentBytes += lineBytes;
+                        if (currentLine < startLine)
+                            continue;
+
+                        if (currentLine > endLine)
+                            break;
+
+                        // Check size limit
+                        var lineBytes = Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+                        if (currentBytes + lineBytes > effectiveMaxBytes)
+                        {
+                            isTruncated = true;
+                            break;
+                        }
+
+                        lines.Add(line);
+                        currentBytes += lineBytes;
+                    }
+                }
+                catch (DecoderFallbackException)
+                {
+                    return ToolResult<ReadFileResponse>.Fail(
+                        ToolErrorCode.InvalidInput,
+                        "File contains invalid UTF-8 content and cannot be read as text.");
+                }
+                catch (ArgumentException ex) when (ex.InnerException is DecoderFallbackException)
+                {
+                    // StreamReader may wrap DecoderFallbackException in ArgumentException
+                    return ToolResult<ReadFileResponse>.Fail(
+                        ToolErrorCode.InvalidInput,
+                        "File contains invalid UTF-8 content and cannot be read as text.");
                 }
 
                 content = string.Join(Environment.NewLine, lines);
@@ -446,17 +465,6 @@ public sealed class FileSystemService : IFileSystemService
                 "Server is in read-only mode. Write operations are not allowed.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.Content))
-        {
-            // Allow empty content - just validate it's not null
-            if (request.Content == null)
-            {
-                return ToolResult<WriteFileResponse>.Fail(
-                    ToolErrorCode.InvalidInput,
-                    "Content cannot be null.");
-            }
-        }
-
         try
         {
             var absolutePath = ResolveWorkspacePath(request.Path);
@@ -483,13 +491,19 @@ public sealed class FileSystemService : IFileSystemService
                 {
                     return ToolResult<WriteFileResponse>.Fail(
                         ToolErrorCode.InvalidInput,
-                        $"Parent directory does not exist: {Path.GetDirectoryName(request.Path)}");
+                        $"Parent directory does not exist: {directory}");
                 }
             }
 
             // Atomic write using temp file + move
+            // Ensure directory is not null for temp file creation
+            if (string.IsNullOrEmpty(directory))
+            {
+                directory = _workspaceRoot;
+            }
+            
             var tempPath = Path.Combine(
-                Path.GetDirectoryName(absolutePath) ?? _workspaceRoot,
+                directory,
                 $".{Path.GetFileName(absolutePath)}.{Guid.NewGuid():N}.tmp");
 
             try

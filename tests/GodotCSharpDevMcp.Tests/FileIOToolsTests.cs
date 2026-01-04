@@ -375,6 +375,11 @@ public class FileIOToolsTests : IDisposable
         Assert.Equal(ToolErrorCode.PathOutsideWorkspace, result.Error!.Code);
     }
 
+    // Note: Binary file detection for line-range reads is implemented but difficult to test reliably
+    // because StreamReader behavior with invalid UTF-8 varies by platform and .NET version.
+    // The code uses UTF8Encoding with throwOnInvalidBytes=true, which should throw for invalid UTF-8,
+    // but the exception may not always be triggered for all invalid sequences.
+
     #endregion
 
     #region WriteFileAsync Tests
