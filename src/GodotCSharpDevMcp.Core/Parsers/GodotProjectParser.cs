@@ -20,31 +20,42 @@ public sealed class GodotProjectParser
             return new GodotProjectInfo();
         }
 
-        var projectInfo = new GodotProjectInfo();
-        
-        // Parse project name from [application] section
-        var projectName = ExtractValue(content, "config/name");
-        if (projectName != null)
+        try
         {
-            projectInfo = projectInfo with { ProjectName = UnquoteValue(projectName) };
-        }
+            var projectInfo = new GodotProjectInfo();
+            
+            // Parse project name from [application] section
+            var projectName = ExtractValue(content, "config/name");
+            if (projectName != null)
+            {
+                projectInfo = projectInfo with { ProjectName = UnquoteValue(projectName) };
+            }
 
-        // Parse main scene from [application] section
-        var mainScene = ExtractValue(content, "run/main_scene");
-        if (mainScene != null)
+            // Parse main scene from [application] section
+            var mainScene = ExtractValue(content, "run/main_scene");
+            if (mainScene != null)
+            {
+                projectInfo = projectInfo with { MainScene = UnquoteValue(mainScene) };
+            }
+
+            // Parse features from [application] section
+            var featuresValue = ExtractValue(content, "config/features");
+            if (featuresValue != null)
+            {
+                var features = ParseFeatures(featuresValue);
+                projectInfo = projectInfo with { Features = features };
+            }
+
+            return projectInfo;
+        }
+        catch (Exception ex)
         {
-            projectInfo = projectInfo with { MainScene = UnquoteValue(mainScene) };
+            // Log diagnostic details to stderr for debugging
+            Console.Error.WriteLine($"Error parsing project.godot file: {ex.Message}");
+            
+            // Return empty project info on parse error
+            return new GodotProjectInfo();
         }
-
-        // Parse features from [application] section
-        var featuresValue = ExtractValue(content, "config/features");
-        if (featuresValue != null)
-        {
-            var features = ParseFeatures(featuresValue);
-            projectInfo = projectInfo with { Features = features };
-        }
-
-        return projectInfo;
     }
 
     /// <summary>

@@ -406,7 +406,7 @@ var csprojContent = File.ReadAllText("MyGame.csproj");
 var model = parser.Parse(godotContent, csprojContent);
 
 Console.WriteLine($"Project: {model.GodotProject?.ProjectName}");
-Console.WriteLine($"Framework: {model.CSharpProject?.TargetFrameworks?.FirstOrDefault()}");
+Console.WriteLine($"Framework: {(model.CSharpProject?.TargetFrameworks?.Count > 0 ? model.CSharpProject.TargetFrameworks[0] : "N/A")}");
 ```
 
 ### Error Handling
