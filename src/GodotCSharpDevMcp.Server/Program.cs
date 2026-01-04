@@ -44,6 +44,7 @@ builder.Services.AddSingleton<IFileSystemService>(
 
 builder.Services.AddMcpServer()
     .WithStdioServerTransport()
+    .WithTools<CoreTools>()
     .WithTools<FileSystemTools>();
 
 await builder.Build().RunAsync();

@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GodotCSharpDevMcp.Core\GodotCSharpDevMcp.Core.csproj" />
+    <ProjectReference Include="..\..\src\GodotCSharpDevMcp.Server\GodotCSharpDevMcp.Server.csproj" />
   </ItemGroup>
 
 </Project>
