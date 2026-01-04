@@ -648,6 +648,7 @@ public sealed class FileSystemService : IFileSystemService
 
                         if (request.UseRegex)
                         {
+                            // regex is guaranteed non-null here because it's only set when UseRegex is true
                             var match = regex!.Match(line);
                             if (match.Success)
                             {
