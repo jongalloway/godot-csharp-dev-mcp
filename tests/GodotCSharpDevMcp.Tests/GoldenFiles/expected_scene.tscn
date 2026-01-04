@@ -1,0 +1,10 @@
+[gd_scene load_steps=1 format=3]
+
+[node name="MainScene" type="Node2D"]
+
+[node name="Enemy" type="CharacterBody2D" parent="."]
+position = Vector2(200, 150)
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(100, 100)
+speed = 200.0
