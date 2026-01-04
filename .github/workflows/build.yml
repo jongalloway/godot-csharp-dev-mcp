@@ -15,6 +15,8 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
+      checks: write
+      pull-requests: write
 
     env:
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
@@ -47,4 +49,10 @@ jobs:
 
       - name: Test
         if: ${{ hashFiles('**/*Test*.csproj', '**/*Tests*.csproj') != '' }}
-        run: dotnet test ./GodotCSharpDevMcp.slnx --no-build --configuration Release --verbosity normal
+        run: dotnet test ./GodotCSharpDevMcp.slnx --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=test-results.trx"
+
+      - name: Publish Test Results
+        uses: EnricoMi/publish-unit-test-result-action/windows@v2
+        if: always() && hashFiles('**/*Test*.csproj', '**/*Tests*.csproj') != ''
+        with:
+          files: "**/test-results.trx"
