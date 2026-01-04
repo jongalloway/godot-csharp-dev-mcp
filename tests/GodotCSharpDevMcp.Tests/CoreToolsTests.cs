@@ -98,12 +98,12 @@ public class CoreToolsTests
     }
 
     [Fact]
-    public async Task PingAsync_WithCancellationToken_CanBeCancelled()
+    public async Task PingAsync_WithCancellationToken_CompletesSuccessfully()
     {
         // Arrange
         var tools = new CoreTools();
         var request = new PingRequest { Message = "test" };
-        var cts = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
 
         // Act - ping should complete before cancellation
         var response = await tools.PingAsync(request, cts.Token);
