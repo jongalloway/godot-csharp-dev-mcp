@@ -90,8 +90,8 @@ public sealed class GodotSceneWriter
         if (string.IsNullOrWhiteSpace(nodeType))
             return false;
 
-        // Node types should be valid identifiers (alphanumeric + underscore, starting with letter)
-        if (!char.IsLetter(nodeType[0]))
+        // Node types should be valid identifiers (alphanumeric + underscore, starting with letter or underscore)
+        if (!(char.IsLetter(nodeType[0]) || nodeType[0] == '_'))
             return false;
 
         return nodeType.All(c => char.IsLetterOrDigit(c) || c == '_');

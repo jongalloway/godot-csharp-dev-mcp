@@ -12,7 +12,7 @@ public sealed class CreateSceneRequest
     public required string Path { get; init; }
 
     /// <summary>
-    /// Name of the root node (e.g., "Node2D", "Control").
+    /// Name of the root node (e.g., "MainMenu", "Player", "GameWorld").
     /// </summary>
     public required string RootNodeName { get; init; }
 
@@ -48,7 +48,8 @@ public sealed class SceneNode
     public string Parent { get; init; } = ".";
 
     /// <summary>
-    /// Optional properties for the node (e.g., "position = Vector2(100, 100)").
+    /// Optional properties for the node as a dictionary with property names as keys and values as strings
+    /// (e.g., key: "position", value: "Vector2(100, 100)").
     /// </summary>
     public Dictionary<string, string>? Properties { get; init; }
 }

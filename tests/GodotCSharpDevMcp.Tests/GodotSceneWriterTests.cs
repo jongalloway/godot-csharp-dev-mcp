@@ -219,6 +219,7 @@ public class GodotSceneWriterTests
     [InlineData("Control")]
     [InlineData("Sprite2D")]
     [InlineData("Custom_Node_Type")]
+    [InlineData("_PrivateType")]
     public void IsValidNodeType_WithValidType_ReturnsTrue(string type)
     {
         // Act & Assert

@@ -273,6 +273,30 @@ public class CreateSceneTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateSceneAsync_WithInvalidChildNodeType_ReturnsError()
+    {
+        // Arrange
+        var request = new CreateSceneRequest
+        {
+            Path = "test.tscn",
+            RootNodeName = "Root",
+            RootNodeType = "Node2D",
+            ChildNodes = new List<SceneNode>
+            {
+                new SceneNode { Name = "ValidChild", Type = "123Invalid", Parent = "." }
+            }
+        };
+
+        // Act
+        var result = await _service.CreateSceneAsync(request, _maxFileSize);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(ToolErrorCode.InvalidInput, result.Error!.Code);
+        Assert.Contains("Invalid child node type", result.Error.Message);
+    }
+
+    [Fact]
     public async Task CreateSceneAsync_InReadOnlyMode_ReturnsError()
     {
         // Arrange
