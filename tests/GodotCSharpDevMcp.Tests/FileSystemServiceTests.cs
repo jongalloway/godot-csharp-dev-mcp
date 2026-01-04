@@ -270,6 +270,8 @@ public class FileSystemServiceTests : IDisposable
         Assert.NotEmpty(response.Entries);
         Assert.All(response.Entries, entry =>
         {
+            // Paths should be relative to workspace root, starting with "src/Scripts/"
+            Assert.StartsWith("src/Scripts/", entry.RelativePath);
             Assert.EndsWith(".cs", entry.RelativePath);
         });
     }
@@ -357,5 +359,36 @@ public class FileSystemServiceTests : IDisposable
 
         // Assert
         Assert.Equal(Path.GetFullPath(_testWorkspaceRoot), result);
+    }
+
+    [Fact]
+    public void IsPathWithinWorkspace_WithSimilarPrefixPath_ReturnsFalse()
+    {
+        // Arrange
+        var service = new FileSystemService(_testWorkspaceRoot);
+        
+        // Create a sibling directory with a similar name
+        var siblingPath = _testWorkspaceRoot + "-sibling";
+        Directory.CreateDirectory(siblingPath);
+        
+        try
+        {
+            var testFile = Path.Combine(siblingPath, "test.txt");
+            File.WriteAllText(testFile, "test");
+
+            // Act
+            var result = service.IsPathWithinWorkspace(testFile);
+
+            // Assert
+            Assert.False(result);
+        }
+        finally
+        {
+            // Clean up
+            if (Directory.Exists(siblingPath))
+            {
+                Directory.Delete(siblingPath, recursive: true);
+            }
+        }
     }
 }

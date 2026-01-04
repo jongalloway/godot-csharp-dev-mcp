@@ -117,12 +117,12 @@ The `list_project_files` tool enumerates files and directories in a Godot C# pro
 {
   "entries": [
     {
-      "relativePath": "Config.cs",
+      "relativePath": "src/Config.cs",
       "type": "File",
       "sizeBytes": 456
     },
     {
-      "relativePath": "Utils.cs",
+      "relativePath": "src/Utils.cs",
       "type": "File",
       "sizeBytes": 789
     }

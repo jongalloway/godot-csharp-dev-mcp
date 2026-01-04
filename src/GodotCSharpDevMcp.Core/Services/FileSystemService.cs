@@ -47,9 +47,30 @@ public sealed class FileSystemService : IFileSystemService
         try
         {
             var fullPath = Path.GetFullPath(path);
-            return fullPath.StartsWith(_workspaceRoot, StringComparison.OrdinalIgnoreCase);
+            var relative = Path.GetRelativePath(_workspaceRoot, fullPath);
+
+            if (string.IsNullOrEmpty(relative))
+                return true;
+
+            // Outside workspace if the relative path is ".." or starts with ".." + separator
+            if (relative.Equals("..", StringComparison.Ordinal))
+                return false;
+
+            var parentTraversalPrefix = ".." + Path.DirectorySeparatorChar;
+            if (relative.StartsWith(parentTraversalPrefix, StringComparison.Ordinal))
+                return false;
+
+            return true;
         }
-        catch
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
+        catch (PathTooLongException)
         {
             return false;
         }
@@ -102,8 +123,7 @@ public sealed class FileSystemService : IFileSystemService
         // Add exclude patterns (combine user patterns with defaults)
         var excludePatterns = (request.ExcludePatterns ?? Array.Empty<string>())
             .Concat(DefaultExcludes)
-            .Distinct()
-            .ToArray();
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var pattern in excludePatterns)
         {
@@ -133,19 +153,33 @@ public sealed class FileSystemService : IFileSystemService
             if (!fileInfo.Exists)
                 continue;
 
+            // Ensure RelativePath is always from the workspace root, not from startPath.
+            // When a relative root is specified, prefix file.Path with that root.
+            string relativePath;
+            if (string.IsNullOrEmpty(request.RelativeRoot))
+            {
+                relativePath = file.Path;
+            }
+            else
+            {
+                var trimmedRoot = request.RelativeRoot.TrimEnd('/', '\\');
+                relativePath = string.IsNullOrEmpty(trimmedRoot)
+                    ? file.Path
+                    : $"{trimmedRoot}/{file.Path.Replace('\\', '/')}";
+            }
+
             entries.Add(new FileSystemEntry
             {
-                RelativePath = file.Path.Replace('\\', '/'),
+                RelativePath = relativePath.Replace('\\', '/'),
                 Type = FileSystemEntryType.File,
                 SizeBytes = fileInfo.Length,
                 LastModifiedUtc = request.IncludeModifiedTime ? fileInfo.LastWriteTimeUtc : null
             });
         }
 
-        // Sort entries for stable output (directories first, then alphabetically)
+        // Sort entries for stable output (alphabetical by relative path)
         var sortedEntries = entries
-            .OrderBy(e => e.Type == FileSystemEntryType.Directory ? 0 : 1)
-            .ThenBy(e => e.RelativePath, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(e => e.RelativePath, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         var totalCount = sortedEntries.Count;
