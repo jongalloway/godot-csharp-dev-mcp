@@ -101,6 +101,16 @@ To avoid overlap with existing community work, this project intentionally does *
 
 Those scenarios are already well‑served by other MCP servers.
 
+### MVP Limitations
+
+The current MVP focuses on file-based workflows. The following features are **deferred to post-MVP**:
+
+- **Hot-reload workflows**: File changes require manual editor refresh
+- **Multi-project solutions**: Single Godot project per workspace (no shared libraries/multi-project setups)
+- **In-editor integration**: Server runs outside Godot; cannot directly interact with a running editor instance
+
+See [ADR 001: MVP Scope and Architecture](./docs/decisions/001-mvp-scope-and-architecture.md) for detailed rationale and roadmap.
+
 ---
 
 ## 📦 Status
