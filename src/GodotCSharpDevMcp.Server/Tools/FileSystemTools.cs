@@ -71,4 +71,20 @@ public sealed class FileSystemTools
             _configuration.MaxFileSizeBytes, 
             cancellationToken);
     }
+
+    /// <summary>
+    /// Searches project files for matches with deterministic results.
+    /// </summary>
+    [McpServerTool]
+    [Description("Search project files for matching text or regex patterns. " +
+                 "Supports literal and regex search modes with case sensitivity options. " +
+                 "Returns stable sorted results (by path, then line number) with optional context lines. " +
+                 "Never searches outside workspace root. " +
+                 "Clearly indicates truncation when MaxResults limit is hit.")]
+    public async Task<ToolResult<SearchProjectResponse>> SearchProjectAsync(
+        SearchProjectRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return await _fileSystemService.SearchProjectAsync(request, cancellationToken);
+    }
 }

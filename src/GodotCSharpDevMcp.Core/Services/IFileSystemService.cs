@@ -65,4 +65,14 @@ public interface IFileSystemService
         WriteFileRequest request,
         long maxFileSizeBytes,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Searches project files for matches.
+    /// </summary>
+    /// <param name="request">The search request.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The search results.</returns>
+    Task<ToolResult<SearchProjectResponse>> SearchProjectAsync(
+        SearchProjectRequest request,
+        CancellationToken cancellationToken = default);
 }

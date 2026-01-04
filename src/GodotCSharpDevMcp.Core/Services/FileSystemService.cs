@@ -547,4 +547,177 @@ public sealed class FileSystemService : IFileSystemService
                 $"Failed to write file: {ex.Message}");
         }
     }
+
+    public async Task<ToolResult<SearchProjectResponse>> SearchProjectAsync(
+        SearchProjectRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (string.IsNullOrWhiteSpace(request.Query))
+        {
+            return ToolResult<SearchProjectResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "Query string cannot be null or empty.");
+        }
+
+        try
+        {
+            // First, get the list of files to search
+            var listRequest = new ListProjectFilesRequest
+            {
+                IncludePatterns = request.IncludePatterns,
+                ExcludePatterns = request.ExcludePatterns
+            };
+
+            var listResponse = await ListProjectFilesAsync(listRequest, cancellationToken);
+            var filesToSearch = listResponse.Entries.Where(e => e.Type == FileSystemEntryType.File).ToList();
+
+            // Prepare search pattern/regex
+            System.Text.RegularExpressions.Regex? regex = null;
+            if (request.UseRegex)
+            {
+                try
+                {
+                    var options = request.IgnoreCase 
+                        ? System.Text.RegularExpressions.RegexOptions.IgnoreCase 
+                        : System.Text.RegularExpressions.RegexOptions.None;
+                    regex = new System.Text.RegularExpressions.Regex(request.Query, options);
+                }
+                catch (ArgumentException ex)
+                {
+                    return ToolResult<SearchProjectResponse>.Fail(
+                        ToolErrorCode.InvalidInput,
+                        $"Invalid regex pattern: {ex.Message}");
+                }
+            }
+
+            var stringComparison = request.IgnoreCase 
+                ? StringComparison.OrdinalIgnoreCase 
+                : StringComparison.Ordinal;
+
+            // Search through files
+            var allMatches = new List<SearchMatch>();
+
+            foreach (var entry in filesToSearch)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var absolutePath = ResolveWorkspacePath(entry.RelativePath);
+                
+                // Skip binary files and very large files
+                var fileInfo = new FileInfo(absolutePath);
+                if (fileInfo.Length > 10 * 1024 * 1024) // Skip files larger than 10 MB
+                    continue;
+
+                try
+                {
+                    var lines = await File.ReadAllLinesAsync(absolutePath, cancellationToken);
+                    
+                    for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+                    {
+                        var line = lines[lineIndex];
+                        var lineNumber = lineIndex + 1;
+
+                        // Check for match
+                        bool hasMatch = false;
+                        int columnNumber = 1;
+
+                        if (request.UseRegex && regex != null)
+                        {
+                            var match = regex.Match(line);
+                            if (match.Success)
+                            {
+                                hasMatch = true;
+                                columnNumber = match.Index + 1;
+                            }
+                        }
+                        else
+                        {
+                            var index = line.IndexOf(request.Query, stringComparison);
+                            if (index >= 0)
+                            {
+                                hasMatch = true;
+                                columnNumber = index + 1;
+                            }
+                        }
+
+                        if (hasMatch)
+                        {
+                            // Get context lines if requested
+                            string[]? contextBefore = null;
+                            string[]? contextAfter = null;
+
+                            if (request.ContextLines > 0)
+                            {
+                                var beforeStart = Math.Max(0, lineIndex - request.ContextLines);
+                                var beforeCount = lineIndex - beforeStart;
+                                if (beforeCount > 0)
+                                {
+                                    contextBefore = lines[beforeStart..lineIndex];
+                                }
+
+                                var afterStart = lineIndex + 1;
+                                var afterEnd = Math.Min(lines.Length, lineIndex + 1 + request.ContextLines);
+                                var afterCount = afterEnd - afterStart;
+                                if (afterCount > 0)
+                                {
+                                    contextAfter = lines[afterStart..afterEnd];
+                                }
+                            }
+
+                            allMatches.Add(new SearchMatch
+                            {
+                                RelativePath = entry.RelativePath,
+                                LineNumber = lineNumber,
+                                ColumnNumber = columnNumber,
+                                Line = line,
+                                ContextBefore = contextBefore,
+                                ContextAfter = contextAfter
+                            });
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    // Skip files that can't be read
+                    continue;
+                }
+                catch (DecoderFallbackException)
+                {
+                    // Skip binary files that can't be decoded as UTF-8
+                    continue;
+                }
+            }
+
+            // Sort matches by path, then line number for deterministic results
+            var sortedMatches = allMatches
+                .OrderBy(m => m.RelativePath, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(m => m.LineNumber)
+                .ToList();
+
+            var totalMatches = sortedMatches.Count;
+            var isTruncated = false;
+
+            // Apply max results
+            if (request.MaxResults.HasValue && sortedMatches.Count > request.MaxResults.Value)
+            {
+                sortedMatches = sortedMatches.Take(request.MaxResults.Value).ToList();
+                isTruncated = true;
+            }
+
+            return ToolResult<SearchProjectResponse>.Ok(new SearchProjectResponse
+            {
+                Matches = sortedMatches.ToArray(),
+                TotalMatches = totalMatches,
+                IsTruncated = isTruncated
+            });
+        }
+        catch (Exception ex)
+        {
+            return ToolResult<SearchProjectResponse>.Fail(
+                ToolErrorCode.InternalError,
+                $"Search failed: {ex.Message}");
+        }
+    }
 }
