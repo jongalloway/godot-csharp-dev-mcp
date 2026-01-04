@@ -561,6 +561,20 @@ public sealed class FileSystemService : IFileSystemService
                 "Query string cannot be null or empty.");
         }
 
+        if (request.MaxResults is { } maxResults && maxResults <= 0)
+        {
+            return ToolResult<SearchProjectResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "MaxResults, if provided, must be greater than zero.");
+        }
+
+        if (request.ContextLines < 0)
+        {
+            return ToolResult<SearchProjectResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "ContextLines must be greater than or equal to zero.");
+        }
+
         try
         {
             // First, get the list of files to search
@@ -632,9 +646,9 @@ public sealed class FileSystemService : IFileSystemService
                         bool hasMatch = false;
                         int columnNumber = 1;
 
-                        if (request.UseRegex && regex != null)
+                        if (request.UseRegex)
                         {
-                            var match = regex.Match(line);
+                            var match = regex!.Match(line);
                             if (match.Success)
                             {
                                 hasMatch = true;
@@ -690,11 +704,6 @@ public sealed class FileSystemService : IFileSystemService
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
                     // Skip files that can't be read
-                    continue;
-                }
-                catch (DecoderFallbackException)
-                {
-                    // Skip binary files that can't be decoded as UTF-8
                     continue;
                 }
             }

@@ -325,4 +325,64 @@ run/main_scene=""res://Main.tscn""
             }
         }
     }
+
+    [Fact]
+    public async Task SearchProject_NegativeMaxResults_ReturnsError()
+    {
+        // Arrange
+        var service = new FileSystemService(_testWorkspaceRoot);
+        var request = new SearchProjectRequest
+        {
+            Query = "test",
+            MaxResults = -1
+        };
+
+        // Act
+        var result = await service.SearchProjectAsync(request);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(ToolErrorCode.InvalidInput, result.Error!.Code);
+        Assert.Contains("MaxResults", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task SearchProject_ZeroMaxResults_ReturnsError()
+    {
+        // Arrange
+        var service = new FileSystemService(_testWorkspaceRoot);
+        var request = new SearchProjectRequest
+        {
+            Query = "test",
+            MaxResults = 0
+        };
+
+        // Act
+        var result = await service.SearchProjectAsync(request);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(ToolErrorCode.InvalidInput, result.Error!.Code);
+        Assert.Contains("MaxResults", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task SearchProject_NegativeContextLines_ReturnsError()
+    {
+        // Arrange
+        var service = new FileSystemService(_testWorkspaceRoot);
+        var request = new SearchProjectRequest
+        {
+            Query = "test",
+            ContextLines = -1
+        };
+
+        // Act
+        var result = await service.SearchProjectAsync(request);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(ToolErrorCode.InvalidInput, result.Error!.Code);
+        Assert.Contains("ContextLines", result.Error.Message);
+    }
 }
