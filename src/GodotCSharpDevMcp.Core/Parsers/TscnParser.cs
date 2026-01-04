@@ -7,8 +7,20 @@ namespace GodotCSharpDevMcp.Core.Parsers;
 /// Parser and modifier for Godot .tscn scene files.
 /// Provides deterministic parsing and modification while preserving file structure.
 /// </summary>
-public sealed class TscnParser
+public sealed partial class TscnParser
 {
+    // Compiled regex patterns for better performance
+    [GeneratedRegex(@"name=""([^""]+)""")]
+    private static partial Regex NodeNameRegex();
+    
+    [GeneratedRegex(@"type=""([^""]+)""")]
+    private static partial Regex NodeTypeRegex();
+    
+    [GeneratedRegex(@"parent=""([^""]+)""")]
+    private static partial Regex NodeParentRegex();
+    
+    [GeneratedRegex(@"^(\w+)\s*=\s*(.+)$")]
+    private static partial Regex PropertyRegex();
     /// <summary>
     /// Represents a node in a .tscn file.
     /// </summary>
@@ -56,7 +68,7 @@ public sealed class TscnParser
             else if (currentNode != null && !string.IsNullOrWhiteSpace(trimmedLine) && !trimmedLine.StartsWith("["))
             {
                 // Property line: key = value
-                var propertyMatch = Regex.Match(trimmedLine, @"^(\w+)\s*=\s*(.+)$");
+                var propertyMatch = PropertyRegex().Match(trimmedLine);
                 if (propertyMatch.Success)
                 {
                     var key = propertyMatch.Groups[1].Value;
@@ -89,9 +101,9 @@ public sealed class TscnParser
     private TscnNode? ParseNodeHeader(string headerLine)
     {
         // Pattern: [node name="NodeName" type="NodeType" parent="."]
-        var nameMatch = Regex.Match(headerLine, @"name=""([^""]+)""");
-        var typeMatch = Regex.Match(headerLine, @"type=""([^""]+)""");
-        var parentMatch = Regex.Match(headerLine, @"parent=""([^""]+)""");
+        var nameMatch = NodeNameRegex().Match(headerLine);
+        var typeMatch = NodeTypeRegex().Match(headerLine);
+        var parentMatch = NodeParentRegex().Match(headerLine);
 
         if (!nameMatch.Success || !typeMatch.Success)
             return null;
@@ -132,7 +144,8 @@ public sealed class TscnParser
         var newNodeSection = new StringBuilder();
         newNodeSection.AppendLine();
         newNodeSection.Append($"[node name=\"{nodeName}\" type=\"{nodeType}\"");
-        // Always add parent attribute for non-root nodes
+        // Add parent attribute - this tool adds child nodes, not root nodes
+        // Root children have parent=".", nested children have parent="ParentPath"
         newNodeSection.Append($" parent=\"{parentAttribute}\"");
         newNodeSection.AppendLine("]");
 
@@ -208,8 +221,8 @@ public sealed class TscnParser
             // Insert after the last child
             var lastChild = children.OrderByDescending(c => c.LineNumber).First();
             
-            // Find the end of the last child's section
-            int lineIndex = lastChild.LineNumber;
+            // Find the end of the last child's section (start after the child's header)
+            int lineIndex = lastChild.LineNumber; // This is 1-based from parsing, but we use it as index
             while (lineIndex < lines.Count)
             {
                 var line = lines[lineIndex].Trim();
@@ -228,6 +241,7 @@ public sealed class TscnParser
             var parentNode = FindNodeByPath(nodes, parentPath);
             if (parentNode != null)
             {
+                // Start after the parent node's header
                 int lineIndex = parentNode.LineNumber;
                 while (lineIndex < lines.Count)
                 {
