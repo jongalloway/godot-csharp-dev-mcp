@@ -57,4 +57,14 @@ else
 fi
 echo ""
 
+echo "7. Create a C# script using create_csharp_script tool..."
+GODOT_WORKSPACE_ROOT="$WORKSPACE_ROOT" dotnet run --project "$SERVER_PROJECT" --configuration Release --no-build -- \
+  --test create_csharp_script '{"path":"scripts/MainCharacter.cs","className":"MainCharacter","baseType":"CharacterBody2D","namespace":"MyGame","generateReady":true,"generateProcess":true}'
+echo ""
+
+echo "8. Read the generated script..."
+GODOT_WORKSPACE_ROOT="$WORKSPACE_ROOT" dotnet run --project "$SERVER_PROJECT" --configuration Release --no-build -- \
+  --test read_file '{"path":"scripts/MainCharacter.cs"}'
+echo ""
+
 echo "=== Smoke test completed successfully! ==="
