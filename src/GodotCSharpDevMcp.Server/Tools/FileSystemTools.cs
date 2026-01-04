@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using GodotCSharpDevMcp.Core;
+using GodotCSharpDevMcp.Core.Configuration;
 using GodotCSharpDevMcp.Core.Models;
 using GodotCSharpDevMcp.Core.Services;
 using ModelContextProtocol.Server;
@@ -11,10 +13,12 @@ namespace GodotCSharpDevMcp.Server.Tools;
 public sealed class FileSystemTools
 {
     private readonly IFileSystemService _fileSystemService;
+    private readonly ServerConfiguration _configuration;
 
-    public FileSystemTools(IFileSystemService fileSystemService)
+    public FileSystemTools(IFileSystemService fileSystemService, ServerConfiguration configuration)
     {
         _fileSystemService = fileSystemService ?? throw new ArgumentNullException(nameof(fileSystemService));
+        _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
     }
 
     /// <summary>
@@ -29,5 +33,42 @@ public sealed class FileSystemTools
         CancellationToken cancellationToken = default)
     {
         return await _fileSystemService.ListProjectFilesAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads a file with optional range support and size limits.
+    /// </summary>
+    [McpServerTool]
+    [Description("Read file contents as UTF-8 text. " +
+                 "Supports full file reads, byte ranges (Offset/Length), and line ranges (StartLine/EndLine). " +
+                 "Enforces configured size limits and returns clear errors for binary files. " +
+                 "Never reads outside workspace root.")]
+    public async Task<ToolResult<ReadFileResponse>> ReadFileAsync(
+        ReadFileRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return await _fileSystemService.ReadFileAsync(
+            request, 
+            _configuration.MaxFileSizeBytes, 
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Writes a file atomically with size validation.
+    /// </summary>
+    [McpServerTool]
+    [Description("Write UTF-8 text to a file atomically. " +
+                 "Uses atomic write semantics (temp file + move) to prevent corruption. " +
+                 "Enforces configured size limits and fails in read-only mode with read_only_mode error. " +
+                 "Optionally creates parent directories. " +
+                 "Never writes outside workspace root.")]
+    public async Task<ToolResult<WriteFileResponse>> WriteFileAsync(
+        WriteFileRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return await _fileSystemService.WriteFileAsync(
+            request, 
+            _configuration.MaxFileSizeBytes, 
+            cancellationToken);
     }
 }

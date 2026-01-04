@@ -1,4 +1,5 @@
-﻿using GodotCSharpDevMcp.Core.Services;
+﻿using GodotCSharpDevMcp.Core.Configuration;
+using GodotCSharpDevMcp.Core.Services;
 using GodotCSharpDevMcp.Server.Tools;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -20,7 +21,24 @@ var isReadOnly = bool.TryParse(
     Environment.GetEnvironmentVariable("GODOT_WORKSPACE_READONLY"),
     out var readOnly) && readOnly;
 
+// Get max file size from environment variable or use default
+var maxFileSizeBytes = long.TryParse(
+    Environment.GetEnvironmentVariable("GODOT_MAX_FILE_SIZE_BYTES"),
+    out var maxSize) ? maxSize : ServerConfiguration.DefaultMaxFileSizeBytes;
+
+// Create server configuration
+var serverConfiguration = new ServerConfiguration
+{
+    WorkspaceRoot = workspaceRoot,
+    ReadOnlyMode = isReadOnly,
+    MaxFileSizeBytes = maxFileSizeBytes
+};
+
+// Validate configuration
+serverConfiguration.Validate();
+
 // Register services
+builder.Services.AddSingleton(serverConfiguration);
 builder.Services.AddSingleton<IFileSystemService>(
     new FileSystemService(workspaceRoot, isReadOnly));
 

@@ -1,3 +1,4 @@
+using System.Text;
 using GodotCSharpDevMcp.Core.Models;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Microsoft.Extensions.FileSystemGlobbing.Abstractions;
@@ -198,5 +199,338 @@ public sealed class FileSystemService : IFileSystemService
             TotalCount = totalCount,
             IsTruncated = isTruncated
         });
+    }
+
+    public async Task<ToolResult<ReadFileResponse>> ReadFileAsync(
+        ReadFileRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        // Validate mutually exclusive options
+        bool useByteRange = request.Offset.HasValue || request.Length.HasValue;
+        bool useLineRange = request.StartLine.HasValue || request.EndLine.HasValue;
+
+        if (useByteRange && useLineRange)
+        {
+            return ToolResult<ReadFileResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "Cannot specify both byte range (Offset/Length) and line range (StartLine/EndLine).");
+        }
+
+        if (request.Offset.HasValue && request.Offset.Value < 0)
+        {
+            return ToolResult<ReadFileResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "Offset must be non-negative.");
+        }
+
+        if (request.Length.HasValue && request.Length.Value <= 0)
+        {
+            return ToolResult<ReadFileResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "Length must be positive.");
+        }
+
+        if (request.Length.HasValue && !request.Offset.HasValue)
+        {
+            return ToolResult<ReadFileResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "Length requires Offset to be specified.");
+        }
+
+        if (request.StartLine.HasValue && request.StartLine.Value < 1)
+        {
+            return ToolResult<ReadFileResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "StartLine must be >= 1.");
+        }
+
+        if (request.EndLine.HasValue && !request.StartLine.HasValue)
+        {
+            return ToolResult<ReadFileResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "EndLine requires StartLine to be specified.");
+        }
+
+        if (request.EndLine.HasValue && request.StartLine.HasValue && 
+            request.EndLine.Value < request.StartLine.Value)
+        {
+            return ToolResult<ReadFileResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "EndLine must be >= StartLine.");
+        }
+
+        try
+        {
+            var absolutePath = ResolveWorkspacePath(request.Path);
+
+            if (!File.Exists(absolutePath))
+            {
+                return ToolResult<ReadFileResponse>.Fail(
+                    ToolErrorCode.NotFound,
+                    $"File not found: {request.Path}");
+            }
+
+            var fileInfo = new FileInfo(absolutePath);
+            var totalFileSize = fileInfo.Length;
+
+            // Check file size limit
+            var effectiveMaxBytes = request.MaxBytes ?? maxFileSizeBytes;
+            if (totalFileSize > maxFileSizeBytes)
+            {
+                return ToolResult<ReadFileResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    $"File size ({totalFileSize} bytes) exceeds maximum allowed size ({maxFileSizeBytes} bytes).",
+                    new { FileSizeBytes = totalFileSize, MaxSizeBytes = maxFileSizeBytes });
+            }
+
+            string content;
+            long bytesRead;
+            bool isTruncated = false;
+
+            if (useByteRange)
+            {
+                // Byte range read
+                var offset = request.Offset!.Value;
+                var length = request.Length ?? (totalFileSize - offset);
+
+                if (offset >= totalFileSize)
+                {
+                    // Offset beyond file size - return empty
+                    content = string.Empty;
+                    bytesRead = 0;
+                }
+                else
+                {
+                    // Adjust length if it would read beyond file end
+                    var actualLength = Math.Min(length, totalFileSize - offset);
+                    
+                    // Apply max bytes limit
+                    if (actualLength > effectiveMaxBytes)
+                    {
+                        actualLength = effectiveMaxBytes;
+                        isTruncated = true;
+                    }
+
+                    var buffer = new byte[actualLength];
+                    using var stream = new FileStream(absolutePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    stream.Seek(offset, SeekOrigin.Begin);
+                    bytesRead = await stream.ReadAsync(buffer, 0, (int)actualLength, cancellationToken);
+
+                    try
+                    {
+                        content = Encoding.UTF8.GetString(buffer, 0, (int)bytesRead);
+                    }
+                    catch (DecoderFallbackException)
+                    {
+                        return ToolResult<ReadFileResponse>.Fail(
+                            ToolErrorCode.InvalidInput,
+                            "File contains invalid UTF-8 content and cannot be read as text.");
+                    }
+                }
+            }
+            else if (useLineRange)
+            {
+                // Line range read
+                var lines = new List<string>();
+                var startLine = request.StartLine!.Value;
+                var endLine = request.EndLine ?? int.MaxValue;
+                var currentLine = 0;
+                var currentBytes = 0L;
+
+                using var reader = new StreamReader(absolutePath, Encoding.UTF8);
+                string? line;
+
+                while ((line = await reader.ReadLineAsync(cancellationToken)) != null)
+                {
+                    currentLine++;
+
+                    if (currentLine < startLine)
+                        continue;
+
+                    if (currentLine > endLine)
+                        break;
+
+                    // Check size limit
+                    var lineBytes = Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+                    if (currentBytes + lineBytes > effectiveMaxBytes)
+                    {
+                        isTruncated = true;
+                        break;
+                    }
+
+                    lines.Add(line);
+                    currentBytes += lineBytes;
+                }
+
+                content = string.Join(Environment.NewLine, lines);
+                // Add trailing newline if we successfully read at least one line
+                if (lines.Count > 0)
+                {
+                    content += Environment.NewLine;
+                }
+                bytesRead = Encoding.UTF8.GetByteCount(content);
+            }
+            else
+            {
+                // Full file read
+                if (totalFileSize > effectiveMaxBytes)
+                {
+                    isTruncated = true;
+                    var buffer = new byte[effectiveMaxBytes];
+                    using var stream = new FileStream(absolutePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    bytesRead = await stream.ReadAsync(buffer, 0, (int)effectiveMaxBytes, cancellationToken);
+
+                    try
+                    {
+                        content = Encoding.UTF8.GetString(buffer, 0, (int)bytesRead);
+                    }
+                    catch (DecoderFallbackException)
+                    {
+                        return ToolResult<ReadFileResponse>.Fail(
+                            ToolErrorCode.InvalidInput,
+                            "File contains invalid UTF-8 content and cannot be read as text.");
+                    }
+                }
+                else
+                {
+                    try
+                    {
+                        content = await File.ReadAllTextAsync(absolutePath, Encoding.UTF8, cancellationToken);
+                        bytesRead = Encoding.UTF8.GetByteCount(content);
+                    }
+                    catch (DecoderFallbackException)
+                    {
+                        return ToolResult<ReadFileResponse>.Fail(
+                            ToolErrorCode.InvalidInput,
+                            "File contains invalid UTF-8 content and cannot be read as text.");
+                    }
+                }
+            }
+
+            return ToolResult<ReadFileResponse>.Ok(new ReadFileResponse
+            {
+                Content = content,
+                BytesRead = bytesRead,
+                TotalFileSize = totalFileSize,
+                IsTruncated = isTruncated
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ToolResult<ReadFileResponse>.Fail(
+                ToolErrorCode.PathOutsideWorkspace,
+                ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return ToolResult<ReadFileResponse>.Fail(
+                ToolErrorCode.InternalError,
+                $"Failed to read file: {ex.Message}");
+        }
+    }
+
+    public async Task<ToolResult<WriteFileResponse>> WriteFileAsync(
+        WriteFileRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_isReadOnly)
+        {
+            return ToolResult<WriteFileResponse>.Fail(
+                ToolErrorCode.ReadOnlyMode,
+                "Server is in read-only mode. Write operations are not allowed.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Content))
+        {
+            // Allow empty content - just validate it's not null
+            if (request.Content == null)
+            {
+                return ToolResult<WriteFileResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    "Content cannot be null.");
+            }
+        }
+
+        try
+        {
+            var absolutePath = ResolveWorkspacePath(request.Path);
+
+            // Validate content size
+            var contentBytes = Encoding.UTF8.GetByteCount(request.Content);
+            if (contentBytes > maxFileSizeBytes)
+            {
+                return ToolResult<WriteFileResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    $"Content size ({contentBytes} bytes) exceeds maximum allowed size ({maxFileSizeBytes} bytes).",
+                    new { ContentSizeBytes = contentBytes, MaxSizeBytes = maxFileSizeBytes });
+            }
+
+            // Create parent directories if requested
+            var directory = Path.GetDirectoryName(absolutePath);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                if (request.CreateParents)
+                {
+                    Directory.CreateDirectory(directory);
+                }
+                else
+                {
+                    return ToolResult<WriteFileResponse>.Fail(
+                        ToolErrorCode.InvalidInput,
+                        $"Parent directory does not exist: {Path.GetDirectoryName(request.Path)}");
+                }
+            }
+
+            // Atomic write using temp file + move
+            var tempPath = Path.Combine(
+                Path.GetDirectoryName(absolutePath) ?? _workspaceRoot,
+                $".{Path.GetFileName(absolutePath)}.{Guid.NewGuid():N}.tmp");
+
+            try
+            {
+                await File.WriteAllTextAsync(tempPath, request.Content, Encoding.UTF8, cancellationToken);
+                File.Move(tempPath, absolutePath, overwrite: true);
+            }
+            catch
+            {
+                // Clean up temp file on failure (best-effort)
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch (FileNotFoundException)
+                {
+                    // Temp file was already deleted; ignore
+                }
+                throw;
+            }
+
+            return ToolResult<WriteFileResponse>.Ok(new WriteFileResponse
+            {
+                BytesWritten = contentBytes,
+                AbsolutePath = absolutePath
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ToolResult<WriteFileResponse>.Fail(
+                ToolErrorCode.PathOutsideWorkspace,
+                ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return ToolResult<WriteFileResponse>.Fail(
+                ToolErrorCode.InternalError,
+                $"Failed to write file: {ex.Message}");
+        }
     }
 }
