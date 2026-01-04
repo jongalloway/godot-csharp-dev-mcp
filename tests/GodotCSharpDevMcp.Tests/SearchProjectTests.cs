@@ -14,7 +14,7 @@ public class SearchProjectTests : IDisposable
     public SearchProjectTests()
     {
         // Create a temporary test workspace
-        _testWorkspaceRoot = Path.Combine(Path.GetTempPath(), "godot-mcp-search-test-" + Guid.NewGuid().ToString("N"));
+        _testWorkspaceRoot = Path.Combine(Path.GetTempPath(), $"godot-mcp-search-test-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_testWorkspaceRoot);
 
         // Create test directory structure

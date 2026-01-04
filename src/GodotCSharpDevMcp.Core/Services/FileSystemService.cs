@@ -571,6 +571,15 @@ public sealed class FileSystemService : IFileSystemService
             };
 
             var listResponse = await ListProjectFilesAsync(listRequest, cancellationToken);
+            
+            // Defensive check: ensure entries is not null
+            if (listResponse.Entries == null)
+            {
+                return ToolResult<SearchProjectResponse>.Fail(
+                    ToolErrorCode.InternalError,
+                    "Failed to enumerate files for search.");
+            }
+            
             var filesToSearch = listResponse.Entries.Where(e => e.Type == FileSystemEntryType.File).ToList();
 
             // Prepare search pattern/regex
