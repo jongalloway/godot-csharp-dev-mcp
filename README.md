@@ -436,7 +436,7 @@ Generates idiomatic Godot 4 C# scripts with deterministic formatting and optiona
 - **Optional namespace**: Support for namespaced scripts
 - **Method stubs**: Optional `_Ready` and `_Process` method generation
 - **Deterministic output**: Same input always produces identical output
-- **Input validation**: Validates class names, namespaces, and base types
+- **Input validation**: Validates class names, namespaces, and base types as valid C# identifiers (rejects keywords)
 - **Atomic writes**: Uses temp file + move to prevent corruption
 - **Read-only mode protection**: Fails with clear error in read-only mode
 - **Parent directory creation**: Automatically creates parent directories

@@ -1104,6 +1104,13 @@ public sealed class FileSystemService : IFileSystemService
                     $"ClassName '{request.ClassName}' is not a valid C# identifier.");
             }
 
+            if (!IsValidCSharpIdentifier(request.BaseType))
+            {
+                return ToolResult<CreateCsharpScriptResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    $"BaseType '{request.BaseType}' is not a valid C# identifier.");
+            }
+
             if (!string.IsNullOrWhiteSpace(request.Namespace) && !IsValidCSharpIdentifier(request.Namespace))
             {
                 return ToolResult<CreateCsharpScriptResponse>.Fail(
@@ -1165,7 +1172,7 @@ public sealed class FileSystemService : IFileSystemService
             }
             catch
             {
-                // Clean up temp file on failure (best-effort)
+                // Clean up temp file on failure (best-effort, ignore all cleanup errors)
                 try
                 {
                     if (File.Exists(tempPath))
@@ -1175,7 +1182,7 @@ public sealed class FileSystemService : IFileSystemService
                 }
                 catch
                 {
-                    // Ignore cleanup failures
+                    // Ignore all cleanup failures - this is best-effort
                 }
                 throw;
             }
@@ -1258,17 +1265,36 @@ public sealed class FileSystemService : IFileSystemService
     /// <summary>
     /// Validates if a string is a valid C# identifier.
     /// Basic validation - checks for valid start character and valid subsequent characters.
+    /// Also rejects C# keywords.
     /// </summary>
     private static bool IsValidCSharpIdentifier(string identifier)
     {
         if (string.IsNullOrWhiteSpace(identifier))
             return false;
 
+        // C# keywords that cannot be used as identifiers without @ prefix
+        var keywords = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked",
+            "class", "const", "continue", "decimal", "default", "delegate", "do", "double", "else",
+            "enum", "event", "explicit", "extern", "false", "finally", "fixed", "float", "for",
+            "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
+            "long", "namespace", "new", "null", "object", "operator", "out", "override", "params",
+            "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed",
+            "short", "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw",
+            "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort", "using",
+            "virtual", "void", "volatile", "while"
+        };
+
         // Allow dots for namespaces
         var parts = identifier.Split('.');
         foreach (var part in parts)
         {
             if (string.IsNullOrWhiteSpace(part))
+                return false;
+
+            // Check if part is a C# keyword
+            if (keywords.Contains(part))
                 return false;
 
             // Must start with letter or underscore

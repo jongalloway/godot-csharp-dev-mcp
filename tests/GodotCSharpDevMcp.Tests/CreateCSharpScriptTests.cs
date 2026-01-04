@@ -222,6 +222,87 @@ public class CreateCsharpScriptTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateCsharpScript_WithInvalidBaseType_ReturnsError()
+    {
+        // Arrange
+        var request = new CreateCsharpScriptRequest
+        {
+            Path = "Test.cs",
+            ClassName = "Test",
+            BaseType = "123Invalid"
+        };
+
+        // Act
+        var result = await _service.CreateCsharpScriptAsync(request, _maxFileSize);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(ToolErrorCode.InvalidInput, result.Error!.Code);
+        Assert.Contains("not a valid C# identifier", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task CreateCsharpScript_WithKeywordAsClassName_ReturnsError()
+    {
+        // Arrange
+        var request = new CreateCsharpScriptRequest
+        {
+            Path = "Test.cs",
+            ClassName = "class",
+            BaseType = "Node"
+        };
+
+        // Act
+        var result = await _service.CreateCsharpScriptAsync(request, _maxFileSize);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(ToolErrorCode.InvalidInput, result.Error!.Code);
+        Assert.Contains("not a valid C# identifier", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task CreateCsharpScript_WithKeywordAsBaseType_ReturnsError()
+    {
+        // Arrange
+        var request = new CreateCsharpScriptRequest
+        {
+            Path = "Test.cs",
+            ClassName = "Test",
+            BaseType = "string"
+        };
+
+        // Act
+        var result = await _service.CreateCsharpScriptAsync(request, _maxFileSize);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(ToolErrorCode.InvalidInput, result.Error!.Code);
+        Assert.Contains("not a valid C# identifier", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task CreateCsharpScript_WithKeywordInNamespace_ReturnsError()
+    {
+        // Arrange
+        var request = new CreateCsharpScriptRequest
+        {
+            Path = "Test.cs",
+            ClassName = "Test",
+            BaseType = "Node",
+            Namespace = "MyGame.public.Entities"
+        };
+
+        // Act
+        var result = await _service.CreateCsharpScriptAsync(request, _maxFileSize);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal(ToolErrorCode.InvalidInput, result.Error!.Code);
+        Assert.Contains("not a valid C# identifier", result.Error.Message);
+    }
+
+    [Fact]
     public async Task CreateCsharpScript_InReadOnlyMode_ReturnsError()
     {
         // Arrange
