@@ -111,7 +111,7 @@ The server implements a robust **configuration and safety model** to ensure all 
 
 For detailed information, see [Configuration & Safety Documentation](./docs/Configuration-And-Safety.md).
 
-**Known Limitations**: See [Known Limitations](./docs/Known-Limitations.md) for current limitations and workarounds (e.g., glob pattern `?` wildcard not supported).
+**Known Limitations**: See [Known limitation: glob '?' single-character wildcard not supported](https://github.com/jongalloway/godot-csharp-dev-mcp/issues/70).
 
 ---
 
