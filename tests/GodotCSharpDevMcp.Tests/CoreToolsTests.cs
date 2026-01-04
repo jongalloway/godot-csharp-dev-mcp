@@ -90,7 +90,10 @@ public class CoreToolsTests
 
         // Assert
         Assert.NotNull(response);
-        var timestamp = DateTime.Parse(response.Timestamp);
+        var timestamp = DateTimeOffset.Parse(
+            response.Timestamp,
+            null,
+            System.Globalization.DateTimeStyles.RoundtripKind).UtcDateTime;
         
         // Timestamp should be between before and after call times
         Assert.True(timestamp >= beforeCall.AddSeconds(-1)); // Allow 1 second tolerance

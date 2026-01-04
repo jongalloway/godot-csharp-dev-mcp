@@ -314,7 +314,7 @@ public class AddNodeToSceneTests : IDisposable
         // Assert
         Assert.False(result.Success);
         Assert.NotNull(result.Error);
-        Assert.Equal(ToolErrorCode.InvalidInput, result.Error.Code);
+        Assert.Equal(ToolErrorCode.PathOutsideWorkspace, result.Error.Code);
     }
 
     [Fact]

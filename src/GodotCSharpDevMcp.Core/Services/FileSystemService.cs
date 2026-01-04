@@ -740,6 +740,152 @@ public sealed class FileSystemService : IFileSystemService
         }
     }
 
+    public async Task<ToolResult<CreateSceneResponse>> CreateSceneAsync(
+        CreateSceneRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_isReadOnly)
+        {
+            return ToolResult<CreateSceneResponse>.Fail(
+                ToolErrorCode.ReadOnlyMode,
+                "Server is in read-only mode. Write operations are not allowed.");
+        }
+
+        // Validate path ends with .tscn
+        if (!request.Path.EndsWith(".tscn", StringComparison.OrdinalIgnoreCase))
+        {
+            return ToolResult<CreateSceneResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "Scene path must end with .tscn extension.");
+        }
+
+        // Validate root node name and type
+        if (!GodotSceneWriter.IsValidNodeName(request.RootNodeName))
+        {
+            return ToolResult<CreateSceneResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                $"Invalid root node name: '{request.RootNodeName}'. Node names cannot contain: @ : / \" or whitespace characters.");
+        }
+
+        if (!GodotSceneWriter.IsValidNodeType(request.RootNodeType))
+        {
+            return ToolResult<CreateSceneResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                $"Invalid root node type: '{request.RootNodeType}'. Node types must be valid identifiers.");
+        }
+
+        // Validate child nodes if any
+        if (request.ChildNodes != null)
+        {
+            foreach (var node in request.ChildNodes)
+            {
+                if (!GodotSceneWriter.IsValidNodeName(node.Name))
+                {
+                    return ToolResult<CreateSceneResponse>.Fail(
+                        ToolErrorCode.InvalidInput,
+                        $"Invalid child node name: '{node.Name}'. Node names cannot contain: @ : / \" or whitespace characters.");
+                }
+
+                if (!GodotSceneWriter.IsValidNodeType(node.Type))
+                {
+                    return ToolResult<CreateSceneResponse>.Fail(
+                        ToolErrorCode.InvalidInput,
+                        $"Invalid child node type: '{node.Type}'. Node types must be valid identifiers.");
+                }
+            }
+        }
+
+        try
+        {
+            var absolutePath = ResolveWorkspacePath(request.Path);
+
+            // Generate the scene content
+            var sceneWriter = new GodotSceneWriter();
+            var sceneContent = sceneWriter.GenerateScene(
+                request.RootNodeName,
+                request.RootNodeType,
+                request.ChildNodes);
+
+            // Validate content size
+            var contentBytes = Encoding.UTF8.GetByteCount(sceneContent);
+            if (contentBytes > maxFileSizeBytes)
+            {
+                return ToolResult<CreateSceneResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    $"Generated scene size ({contentBytes} bytes) exceeds maximum allowed size ({maxFileSizeBytes} bytes).",
+                    new { ContentSizeBytes = contentBytes, MaxSizeBytes = maxFileSizeBytes });
+            }
+
+            // Create parent directories if needed
+            var directory = Path.GetDirectoryName(absolutePath);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            // Atomic write using temp file + move
+            if (string.IsNullOrEmpty(directory))
+            {
+                directory = _workspaceRoot;
+            }
+
+            var tempPath = Path.Combine(
+                directory,
+                $".{Path.GetFileName(absolutePath)}.{Guid.NewGuid():N}.tmp");
+
+            try
+            {
+                await File.WriteAllTextAsync(tempPath, sceneContent, Encoding.UTF8, cancellationToken);
+                File.Move(tempPath, absolutePath, overwrite: true);
+            }
+            catch
+            {
+                // Clean up temp file on failure (best-effort, ignore all cleanup errors)
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch
+                {
+                    // Ignore all cleanup failures - this is best-effort
+                }
+                throw;
+            }
+
+            // Calculate node count (root + children)
+            var nodeCount = 1 + (request.ChildNodes?.Count ?? 0);
+
+            // Get relative path from workspace
+            var relativePath = Path.GetRelativePath(_workspaceRoot, absolutePath);
+
+            return ToolResult<CreateSceneResponse>.Ok(new CreateSceneResponse
+            {
+                AbsolutePath = absolutePath,
+                RelativePath = relativePath,
+                BytesWritten = contentBytes,
+                NodeCount = nodeCount
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ToolResult<CreateSceneResponse>.Fail(
+                ToolErrorCode.PathOutsideWorkspace,
+                ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return ToolResult<CreateSceneResponse>.Fail(
+                ToolErrorCode.InternalError,
+                $"Failed to create scene: {ex.Message}");
+        }
+    }
+
     public async Task<ToolResult<AddNodeToSceneResponse>> AddNodeToSceneAsync(
         AddNodeToSceneRequest request,
         long maxFileSizeBytes,
@@ -784,11 +930,20 @@ public sealed class FileSystemService : IFileSystemService
                 "Cannot modify scene file in read-only mode.");
         }
 
+        string absolutePath;
         try
         {
-            // Resolve and validate the scene file path
-            var absolutePath = ResolveWorkspacePath(request.ScenePath);
+            absolutePath = ResolveWorkspacePath(request.ScenePath);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ToolResult<AddNodeToSceneResponse>.Fail(
+                ToolErrorCode.PathOutsideWorkspace,
+                ex.Message);
+        }
 
+        try
+        {
             // Check if file exists
             if (!File.Exists(absolutePath))
             {
@@ -853,7 +1008,7 @@ public sealed class FileSystemService : IFileSystemService
             }
             catch
             {
-                // Clean up temp file on failure (best-effort)
+                // Clean up temp file on failure (best-effort, ignore all cleanup errors)
                 try
                 {
                     if (File.Exists(tempPath))
@@ -863,7 +1018,7 @@ public sealed class FileSystemService : IFileSystemService
                 }
                 catch
                 {
-                    // Ignore cleanup failures
+                    // Ignore all cleanup failures - this is best-effort
                 }
                 throw;
             }
@@ -883,7 +1038,7 @@ public sealed class FileSystemService : IFileSystemService
         }
         catch (InvalidOperationException ex)
         {
-            // This captures both path validation errors and parser errors (parent not found, duplicate node)
+            // Covers parser validation errors (e.g., parent not found, duplicates)
             return ToolResult<AddNodeToSceneResponse>.Fail(
                 ToolErrorCode.InvalidInput,
                 ex.Message);

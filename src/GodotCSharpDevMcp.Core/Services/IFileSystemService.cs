@@ -77,6 +77,18 @@ public interface IFileSystemService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Creates a new Godot scene file (.tscn) with deterministic content.
+    /// </summary>
+    /// <param name="request">The create scene request.</param>
+    /// <param name="maxFileSizeBytes">Maximum file size allowed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The create scene response.</returns>
+    Task<ToolResult<CreateSceneResponse>> CreateSceneAsync(
+        CreateSceneRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Adds a node to a .tscn scene file deterministically.
     /// </summary>
     /// <param name="request">The add node request.</param>
