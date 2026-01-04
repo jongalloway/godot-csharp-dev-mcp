@@ -444,9 +444,114 @@ public class SafeFilesystemServiceTests : IDisposable
         // Act
         await _service.WriteAllTextAsync(testPath, content);
 
-        // Assert - verify no .tmp files exist
+        // Assert - verify no .tmp files exist (including hidden dotfiles)
         var directory = Path.GetDirectoryName(_service.ValidatePath(testPath))!;
         var tempFiles = Directory.GetFiles(directory, "*.tmp");
+        var hiddenTempFiles = Directory.GetFiles(directory, ".*.tmp");
         Assert.Empty(tempFiles);
+        Assert.Empty(hiddenTempFiles);
+    }
+
+    [Fact]
+    public void ListDirectories_ExcludesCaseInsensitivePatterns()
+    {
+        // Arrange - create directories with different casings
+        var binDir = Path.Combine(_tempWorkspaceRoot, "bin");
+        var BinDir = Path.Combine(_tempWorkspaceRoot, "Bin");
+        var BINDir = Path.Combine(_tempWorkspaceRoot, "BIN");
+        var objDir = Path.Combine(_tempWorkspaceRoot, "obj");
+        var ObjDir = Path.Combine(_tempWorkspaceRoot, "Obj");
+        var normalDir = Path.Combine(_tempWorkspaceRoot, "src");
+
+        Directory.CreateDirectory(binDir);
+        Directory.CreateDirectory(BinDir);
+        Directory.CreateDirectory(BINDir);
+        Directory.CreateDirectory(objDir);
+        Directory.CreateDirectory(ObjDir);
+        Directory.CreateDirectory(normalDir);
+
+        // Act
+        var result = _service.ListDirectories(_tempWorkspaceRoot);
+
+        // Assert - only "src" should be included, all bin/obj variants should be excluded
+        Assert.Single(result);
+        Assert.Contains("src", result[0]);
+    }
+
+    [Fact]
+    public void ListFiles_WithMixedCaseFilenames_ReturnsCaseSensitiveSortedList()
+    {
+        // Arrange
+        var filenames = new[] { "zebra.txt", "Alpha.txt", "alpha.txt", "ALPHA.txt", "beta.txt" };
+        foreach (var filename in filenames)
+        {
+            var fullPath = Path.Combine(_tempWorkspaceRoot, filename);
+            File.WriteAllText(fullPath, "test");
+        }
+
+        // Act
+        var result = _service.ListFiles(_tempWorkspaceRoot);
+
+        // Assert - verify ordinal (case-sensitive) sorting
+        var expectedOrder = filenames.OrderBy(f => f, StringComparer.Ordinal).Select(f => Path.Combine(_tempWorkspaceRoot, f)).ToList();
+        Assert.Equal(expectedOrder, result);
+    }
+
+    [Fact]
+    public void ValidatePath_WithNullPath_ThrowsArgumentException()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() => _service.ValidatePath(null!));
+    }
+
+    [Fact]
+    public void ValidatePath_WithWhitespacePath_ThrowsArgumentException()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => _service.ValidatePath("   "));
+    }
+
+    [Fact]
+    public void ValidatePath_WithEmptyStringPath_ThrowsArgumentException()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => _service.ValidatePath(""));
+    }
+
+    [Fact]
+    public void ValidatePath_WithDotPath_ResolvesToWorkspaceRoot()
+    {
+        // Act
+        var result = _service.ValidatePath(".");
+
+        // Assert
+        Assert.Equal(_tempWorkspaceRoot, result);
+    }
+
+    [Fact]
+    public void ListDirectories_PatternWithAndWithoutPrefix_BehavesIdentically()
+    {
+        // Arrange - create custom service with both pattern styles
+        var customOptions = new SafeFilesystemOptions
+        {
+            WorkspaceRoot = _tempWorkspaceRoot,
+            DefaultExcludePatterns = new[] { "exclude1", "**/exclude2" }
+        };
+        var customService = new SafeFilesystemService(customOptions);
+
+        var exclude1Dir = Path.Combine(_tempWorkspaceRoot, "exclude1");
+        var exclude2Dir = Path.Combine(_tempWorkspaceRoot, "exclude2");
+        var normalDir = Path.Combine(_tempWorkspaceRoot, "include");
+
+        Directory.CreateDirectory(exclude1Dir);
+        Directory.CreateDirectory(exclude2Dir);
+        Directory.CreateDirectory(normalDir);
+
+        // Act
+        var result = customService.ListDirectories(_tempWorkspaceRoot);
+
+        // Assert - both patterns should exclude their respective directories
+        Assert.Single(result);
+        Assert.Contains("include", result[0]);
     }
 }

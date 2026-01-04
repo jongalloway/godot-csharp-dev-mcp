@@ -32,16 +32,17 @@ public sealed class SafeFilesystemService
         }
 
         _options = options;
-        _normalizedWorkspaceRoot = NormalizePath(options.WorkspaceRoot);
+        _normalizedWorkspaceRoot = NormalizePath(options.WorkspaceRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
         if (!Directory.Exists(_normalizedWorkspaceRoot))
         {
-            throw new ArgumentException($"Workspace root does not exist: {_normalizedWorkspaceRoot}", nameof(options));
+            throw new ArgumentException($"Workspace root does not exist: {options.WorkspaceRoot}", nameof(options));
         }
     }
 
     /// <summary>
     /// Validates and resolves a path relative to the workspace root.
+    /// Accepts "." or empty relative paths which resolve to the workspace root itself.
     /// </summary>
     /// <param name="path">The path to validate (absolute or relative).</param>
     /// <returns>The normalized absolute path.</returns>
@@ -61,7 +62,7 @@ public sealed class SafeFilesystemService
         if (!IsPathInWorkspace(normalized))
         {
             throw new InvalidOperationException(
-                $"Path is outside workspace root. Path: {normalized}, Workspace: {_normalizedWorkspaceRoot}");
+                "Path is outside the configured workspace root.");
         }
 
         return normalized;
@@ -109,10 +110,17 @@ public sealed class SafeFilesystemService
         }
         catch
         {
-            // Clean up temp file on failure
-            if (File.Exists(tempPath))
+            // Clean up temp file on failure (best-effort, race-safe)
+            try
             {
-                File.Delete(tempPath);
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch (FileNotFoundException)
+            {
+                // Temp file was already deleted by another process; ignore
             }
             throw;
         }
@@ -160,10 +168,17 @@ public sealed class SafeFilesystemService
         }
         catch
         {
-            // Clean up temp file on failure
-            if (File.Exists(tempPath))
+            // Clean up temp file on failure (best-effort, race-safe)
+            try
             {
-                File.Delete(tempPath);
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch (FileNotFoundException)
+            {
+                // Temp file was already deleted by another process; ignore
             }
             throw;
         }
@@ -347,7 +362,9 @@ public sealed class SafeFilesystemService
             return normalizedPath.Equals(_normalizedWorkspaceRoot, StringComparison.Ordinal);
         }
 
-        // Path is longer, ensure next character is directory separator
+        // Path is longer: the next character must be a directory separator.
+        // This is security-critical: it prevents a workspace root like "/app" from
+        // incorrectly treating "/application/..." as inside the workspace when using StartsWith.
         return normalizedPath[_normalizedWorkspaceRoot.Length] == Path.DirectorySeparatorChar;
     }
 
@@ -355,8 +372,10 @@ public sealed class SafeFilesystemService
     /// Checks if a path should be excluded based on default patterns.
     /// Pattern matching is case-insensitive to handle common variations (bin/Bin/BIN, obj/Obj/OBJ).
     /// </summary>
+    /// <param name="path">Path to check. Assumed to already be normalized.</param>
     private bool ShouldExclude(string path)
     {
+        // Split by directory separator. Path is already normalized, so we only need the primary separator.
         var pathSegments = path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         
         foreach (var pattern in _options.DefaultExcludePatterns)

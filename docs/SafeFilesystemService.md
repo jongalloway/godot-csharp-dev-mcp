@@ -174,8 +174,7 @@ var options = new SafeFilesystemOptions
 ```
 
 Patterns:
-- `pattern` - Matches directory name at any level (case-insensitive)
-- `**/pattern` - Recursively matches directory name (case-insensitive)
+- `pattern` / `**/pattern` - Matches any directory path segment with this name (case-insensitive). The `**/` prefix is optional and does not change the current matching behavior; it is accepted for familiarity with common glob syntax.
 
 **Note**: All pattern matching is case-insensitive to handle common variations (e.g., `bin`, `Bin`, `BIN`).
 
