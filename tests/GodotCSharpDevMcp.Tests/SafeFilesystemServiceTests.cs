@@ -482,7 +482,11 @@ public class SafeFilesystemServiceTests : IDisposable
     public void ListFiles_WithMixedCaseFilenames_ReturnsCaseSensitiveSortedList()
     {
         // Arrange
-        var filenames = new[] { "zebra.txt", "Alpha.txt", "alpha.txt", "ALPHA.txt", "beta.txt" };
+        // Note: Avoid same-name-different-case entries (e.g., "alpha" vs "ALPHA") because
+        // many Windows filesystems are case-insensitive and will not allow both to exist.
+        // These names still verify ordinal (case-sensitive) sorting because uppercase
+        // characters sort before lowercase in StringComparer.Ordinal.
+        var filenames = new[] { "zebra.txt", "alpha.txt", "Beta.txt", "gamma.txt", "Delta.txt" };
         foreach (var filename in filenames)
         {
             var fullPath = Path.Combine(_tempWorkspaceRoot, filename);
