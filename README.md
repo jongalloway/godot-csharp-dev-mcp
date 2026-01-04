@@ -131,6 +131,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 - `search_project`: Search project files for text or regex patterns
 - `create_scene`: Create deterministic Godot scene files (.tscn)
 - `add_node_to_scene`: Add nodes to .tscn scene files deterministically
+- `create_csharp_script`: Generate idiomatic Godot 4 C# scripts with optional method stubs
 
 For testing the server manually, you can use any MCP client or send JSON-RPC requests directly via stdin.
 ### CLI Test Harness
@@ -425,6 +426,89 @@ Add a sprite with properties:
   }
 }
 ```
+
+### `create_csharp_script`
+
+Generates idiomatic Godot 4 C# scripts with deterministic formatting and optional method stubs.
+
+#### Features
+- **Idiomatic structure**: Generates `using Godot;`, `partial class`, and proper inheritance
+- **Optional namespace**: Support for namespaced scripts
+- **Method stubs**: Optional `_Ready` and `_Process` method generation
+- **Deterministic output**: Same input always produces identical output
+- **Input validation**: Validates class names, namespaces, and base types as valid C# identifiers (rejects keywords)
+- **Atomic writes**: Uses temp file + move to prevent corruption
+- **Read-only mode protection**: Fails with clear error in read-only mode
+- **Parent directory creation**: Automatically creates parent directories
+- **Workspace boundary enforcement**: Never writes outside the workspace root
+
+#### Parameters
+
+```typescript
+{
+  path: string;              // Path to .cs file (relative to workspace root, must end with .cs)
+  className: string;         // Name of the class (must be valid C# identifier)
+  baseType: string;          // Base type to inherit from (e.g., "Node", "Node2D", "CharacterBody2D")
+  namespace?: string;        // Optional namespace (must be valid C# identifier)
+  generateReady?: boolean;   // Generate _Ready method stub (default: false)
+  generateProcess?: boolean; // Generate _Process method stub (default: false)
+  createParents?: boolean;   // Create parent directories if needed (default: true)
+}
+```
+
+#### Response
+
+```typescript
+{
+  absolutePath: string;      // Absolute path to the created script file
+  bytesWritten: number;      // Number of bytes written
+  className: string;         // The class name of the generated script
+  baseType: string;          // The base type the class inherits from
+  message: string;           // Success message
+}
+```
+
+#### Examples
+
+Basic script without methods:
+```json
+{
+  "path": "Player.cs",
+  "className": "Player",
+  "baseType": "Node2D"
+}
+```
+
+Script with namespace and methods:
+```json
+{
+  "path": "scripts/Enemy.cs",
+  "className": "Enemy",
+  "baseType": "CharacterBody2D",
+  "namespace": "MyGame.Entities",
+  "generateReady": true,
+  "generateProcess": true
+}
+```
+
+Generated output example:
+```csharp
+using Godot;
+
+namespace MyGame.Entities;
+
+public partial class Enemy : CharacterBody2D
+{
+	public override void _Ready()
+	{
+	}
+
+	public override void _Process(double delta)
+	{
+	}
+}
+```
+
 ### `create_scene`
 
 Creates deterministic Godot 4 scene files (.tscn) with stable ordering and formatting.
