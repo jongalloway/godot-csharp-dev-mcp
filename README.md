@@ -100,6 +100,36 @@ dotnet build ./GodotCSharpDevMcp.slnx --configuration Release
 dotnet test ./GodotCSharpDevMcp.slnx --configuration Release
 ```
 
+### CLI Test Harness
+
+For local development and smoke testing without requiring an MCP client, the server includes a built-in CLI test harness.
+
+[Full CLI Test Harness Documentation](./docs/CLI-Test-Harness.md)
+
+```bash
+# Basic usage
+dotnet run --project src/GodotCSharpDevMcp.Server -- --test <tool_name> <json_input> [log_file]
+
+# List all project files
+dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '{}'
+
+# Read a file
+dotnet run --project src/GodotCSharpDevMcp.Server -- --test read_file '{"path":"test.txt"}'
+
+# Write a file
+dotnet run --project src/GodotCSharpDevMcp.Server -- --test write_file '{"path":"new-file.txt","content":"Hello, World!"}'
+
+# Run smoke test
+bash scripts/cli-smoke-test.sh
+```
+
+**Key Features:**
+- 🔧 Invoke any tool by name with JSON input
+- 📋 Stable, formatted JSON output for easy diffing
+- 📝 Optional log file recording for reproducibility
+- 🔒 Same safety guarantees as MCP server (workspace isolation, read-only mode)
+- ⚡ Perfect for local development and automated smoke testing
+
 ---
 ## 🔒 Security & Configuration
 
