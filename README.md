@@ -128,6 +128,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 - `list_project_files`: Enumerate project files with filtering
 - `read_file`: Read file contents with range support
 - `write_file`: Write files atomically
+- `search_project`: Search project files for text or regex patterns
 
 For testing the server manually, you can use any MCP client or send JSON-RPC requests directly via stdin.
 ### CLI Test Harness
@@ -290,6 +291,21 @@ Writes UTF-8 text to a file atomically with size validation and safety guarantee
 - **UTF-8 encoding**: All content written as UTF-8 text
 
 [Full documentation](./docs/write_file.md)
+
+### `search_project`
+
+Searches project files for matching text or regex patterns with deterministic results.
+
+#### Features
+- **Literal and regex search**: Search using exact text or regular expressions
+- **Case sensitivity control**: Option for case-insensitive matching
+- **Glob pattern filtering**: Include/exclude files using glob patterns (e.g., `**/*.cs`, `**/*.tscn`)
+- **Context lines**: Include surrounding lines for each match
+- **Deterministic results**: Stable sorting by path then line number
+- **Result limiting**: Limit number of results with clear truncation indication
+- **Workspace boundary enforcement**: Never searches outside the workspace root
+
+[Full documentation](./docs/search_project.md)
 
 #### Parameters
 
