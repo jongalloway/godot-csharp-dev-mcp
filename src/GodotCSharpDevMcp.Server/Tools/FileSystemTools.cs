@@ -87,4 +87,24 @@ public sealed class FileSystemTools
     {
         return await _fileSystemService.SearchProjectAsync(request, cancellationToken);
     }
+
+    /// <summary>
+    /// Creates a new Godot scene file (.tscn) with deterministic content.
+    /// </summary>
+    [McpServerTool]
+    [Description("Create a new Godot scene file (.tscn) with deterministic content. " +
+                 "Generates valid Godot 4 scenes with stable ordering and formatting. " +
+                 "Supports root node configuration and optional child nodes with properties. " +
+                 "Enforces configured size limits and fails in read-only mode with ReadOnlyMode error. " +
+                 "Automatically creates parent directories if needed. " +
+                 "Never writes outside workspace root.")]
+    public async Task<ToolResult<CreateSceneResponse>> CreateSceneAsync(
+        CreateSceneRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return await _fileSystemService.CreateSceneAsync(
+            request,
+            _configuration.MaxFileSizeBytes,
+            cancellationToken);
+    }
 }
