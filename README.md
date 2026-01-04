@@ -98,6 +98,37 @@ dotnet build ./GodotCSharpDevMcp.slnx --configuration Release
 dotnet test ./GodotCSharpDevMcp.slnx --configuration Release
 ```
 
+### Running the Server Locally
+
+The MCP server uses stdio transport to communicate with MCP clients. To run the server:
+
+```bash
+# Run the server (it will wait for JSON-RPC messages on stdin)
+dotnet run --project src/GodotCSharpDevMcp.Server/GodotCSharpDevMcp.Server.csproj
+```
+
+The server implements the [Model Context Protocol](https://modelcontextprotocol.io/) and communicates via JSON-RPC 2.0 over stdio. Clients should:
+
+1. Send an `initialize` request first
+2. Call `tools/list` to discover available tools
+3. Use `tools/call` to invoke tools
+
+**Example interaction:**
+
+```bash
+# Send initialize request
+echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test-client","version":"1.0"}}}' | \
+  dotnet run --project src/GodotCSharpDevMcp.Server/GodotCSharpDevMcp.Server.csproj 2>/dev/null
+```
+
+**Available tools:**
+- `ping`: Health check tool for smoke testing
+- `list_project_files`: Enumerate project files with filtering
+- `read_file`: Read file contents with range support
+- `write_file`: Write files atomically
+
+For testing the server manually, you can use any MCP client or send JSON-RPC requests directly via stdin.
+
 ---
 ## 🔒 Security & Configuration
 
