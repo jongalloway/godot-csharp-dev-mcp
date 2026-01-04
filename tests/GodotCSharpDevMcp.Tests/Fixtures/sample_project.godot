@@ -1,0 +1,22 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; File created by Godot Engine.
+
+config_version=5
+
+[application]
+
+config/name="My Godot Game"
+run/main_scene="res://Scenes/Main.tscn"
+config/features=PackedStringArray("4.4", "C#", "Forward+")
+config/icon="res://icon.svg"
+
+[dotnet]
+
+project/assembly_name="MyGodotGame"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"

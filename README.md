@@ -369,4 +369,72 @@ Environment variables for all tools:
 
 ---
 
+## 📊 Project Parsing
+
+The server includes parsers for understanding Godot + C# project structure:
+
+### Project Model
+
+The parsing layer provides a strongly-typed in-memory model of both `project.godot` and `.csproj` files:
+
+**GodotProjectInfo** - Information from `project.godot`:
+- `ProjectName`: The project name as configured
+- `MainScene`: The main scene path (if set)
+- `Features`: Configured features (e.g., "C#", "Forward+", "4.4")
+
+**CSharpProjectInfo** - Information from `.csproj`:
+- `TargetFrameworks`: Target framework(s) specified
+- `AssemblyName`: Assembly name (if present)
+- `RootNamespace`: Root namespace (if present)
+- `Nullable`: Nullable reference type setting (if present)
+- `LangVersion`: C# language version (if present)
+
+**ProjectModel** - Combined model:
+- `GodotProject`: The parsed Godot project information
+- `CSharpProject`: The parsed C# project information
+
+### Parsers
+
+**GodotProjectParser** - Parses `project.godot` files (INI-like format):
+- Extracts project name, main scene, and features
+- Handles missing optional fields gracefully
+- Returns empty info on malformed content (does not throw)
+
+**CSharpProjectParser** - Parses `.csproj` files (XML format):
+- Extracts target framework(s), assembly name, root namespace, nullable, and language version
+- Supports both single and multi-target frameworks
+- Returns empty info on malformed XML (does not throw)
+
+**ProjectParser** - Orchestrates both parsers:
+- Combines information from both files
+- Handles missing files gracefully
+- Returns null for missing components
+
+### Usage Example
+
+```csharp
+using GodotCSharpDevMcp.Core.Parsers;
+
+var parser = new ProjectParser();
+var godotContent = File.ReadAllText("project.godot");
+var csprojContent = File.ReadAllText("MyGame.csproj");
+
+var model = parser.Parse(godotContent, csprojContent);
+
+Console.WriteLine($"Project: {model.GodotProject?.ProjectName}");
+Console.WriteLine($"Framework: {(model.CSharpProject?.TargetFrameworks?.Count > 0 ? model.CSharpProject.TargetFrameworks[0] : "N/A")}");
+```
+
+### Error Handling
+
+All parsers are designed to be resilient:
+- Empty or null input returns an empty model
+- Malformed content returns an empty model (does not crash)
+- Missing optional fields are handled gracefully
+- Parse errors do not propagate exceptions
+
+This ensures the server remains stable even with incomplete or invalid project files.
+
+---
+
 ## 🛠 Planned
