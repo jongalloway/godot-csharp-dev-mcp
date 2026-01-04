@@ -15,9 +15,8 @@ For runtime‑focused MCP tooling, see the excellent community project
 - [Tool Catalog](#-tool-catalog) - Complete list of available tools
 - [Examples](#-examples) - Common workflows and usage patterns
 - [Configuration](#-configuration) - Environment variables and settings
-- [Security & Safety](#-security--configuration) - Workspace isolation and safety features
+- [Security & Configuration](#-security--configuration) - Workspace isolation and safety features
 - [Solution Layout](#-solution-layout) - Project structure and dependencies
-- [Project Parsing](#-project-parsing) - Understanding Godot + C# project files
 
 ---
 
@@ -559,25 +558,28 @@ This example creates a simple game scene with a player character.
 # Set workspace
 export GODOT_WORKSPACE_ROOT=/tmp/my-game
 mkdir -p $GODOT_WORKSPACE_ROOT
-cd $GODOT_WORKSPACE_ROOT
+
+# Note: Replace with the path where you cloned this repository
+# For example: ~/godot-csharp-dev-mcp or /path/to/godot-csharp-dev-mcp
+export PROJECT_ROOT=~/godot-csharp-dev-mcp
 
 # 1. Create main scene
-dotnet run --project /path/to/src/GodotCSharpDevMcp.Server -- \
+dotnet run --project $PROJECT_ROOT/src/GodotCSharpDevMcp.Server -- \
   --test create_scene \
   '{"path":"scenes/main.tscn","rootNodeName":"Main","rootNodeType":"Node2D"}'
 
 # 2. Add a player node to the scene
-dotnet run --project /path/to/src/GodotCSharpDevMcp.Server -- \
+dotnet run --project $PROJECT_ROOT/src/GodotCSharpDevMcp.Server -- \
   --test add_node_to_scene \
   '{"scenePath":"scenes/main.tscn","parentNodePath":".","nodeName":"Player","nodeType":"CharacterBody2D"}'
 
 # 3. Create the player script
-dotnet run --project /path/to/src/GodotCSharpDevMcp.Server -- \
+dotnet run --project $PROJECT_ROOT/src/GodotCSharpDevMcp.Server -- \
   --test create_csharp_script \
   '{"path":"scripts/Player.cs","className":"Player","baseType":"CharacterBody2D","namespace":"MyGame","generateReady":true,"generateProcess":true}'
 
 # 4. List all files to verify
-dotnet run --project /path/to/src/GodotCSharpDevMcp.Server -- \
+dotnet run --project $PROJECT_ROOT/src/GodotCSharpDevMcp.Server -- \
   --test list_project_files '{}'
 ```
 
