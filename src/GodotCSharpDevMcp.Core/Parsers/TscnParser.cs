@@ -19,8 +19,9 @@ public sealed partial class TscnParser
     [GeneratedRegex(@"parent=""([^""]+)""")]
     private static partial Regex NodeParentRegex();
     
-    [GeneratedRegex(@"^(\w+)\s*=\s*(.+)$")]
+    [GeneratedRegex(@"^([a-zA-Z_][a-zA-Z0-9_.]*)\s*=\s*(.+)$")]
     private static partial Regex PropertyRegex();
+
     /// <summary>
     /// Represents a node in a .tscn file.
     /// </summary>
