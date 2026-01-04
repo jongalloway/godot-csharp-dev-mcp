@@ -2,6 +2,14 @@
 
 The Godot C# Dev MCP Server includes a built-in CLI test harness for local development and smoke testing without requiring an MCP client.
 
+## Prerequisites
+
+Before using the CLI test harness, build the project:
+
+```bash
+dotnet build --configuration Release
+```
+
 ## Usage
 
 ```bash
@@ -101,20 +109,21 @@ This writes the JSON output to both stdout and `output.log`.
 
 ## Smoke Test Script
 
-A complete smoke test sequence is available in `scripts/cli-smoke-test.sh`:
+A complete smoke test sequence is available in `scripts/cli-smoke-test.sh`. The script includes a build step and demonstrates a typical workflow:
 
 ```bash
 cd /path/to/godot-csharp-dev-mcp
 bash scripts/cli-smoke-test.sh
 ```
 
-This script demonstrates a typical workflow:
-1. List empty workspace
-2. Create a C# script
-3. List files again
-4. Read the script back
-5. Create another script with log recording
-6. Verify log file was created
+This script:
+1. Builds the project in Release configuration
+2. Lists empty workspace
+3. Creates a C# script
+4. Lists files again
+5. Reads the script back
+6. Creates another script with log recording
+7. Verifies log file was created
 
 ## Available Tools
 

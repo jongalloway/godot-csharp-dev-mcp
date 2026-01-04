@@ -11,6 +11,11 @@ echo "=== Godot C# Dev MCP Server - CLI Smoke Test ==="
 echo "Workspace: $WORKSPACE_ROOT"
 echo ""
 
+# Build the project first
+echo "Building project..."
+dotnet build --configuration Release
+echo ""
+
 # Clean and prepare workspace
 rm -rf "$WORKSPACE_ROOT"
 mkdir -p "$WORKSPACE_ROOT"

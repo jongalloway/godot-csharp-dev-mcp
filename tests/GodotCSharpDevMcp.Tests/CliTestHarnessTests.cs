@@ -136,6 +136,24 @@ public class CliTestHarnessTests : IDisposable
         Assert.Contains("CLI harness failed", exception.Message);
     }
 
+    [Fact]
+    public async Task CliHarness_MalformedToolNameWithConsecutiveUnderscores_HandledGracefully()
+    {
+        // Arrange - Test that consecutive underscores are filtered out correctly
+        var testFile = Path.Combine(_tempWorkspaceRoot, "test.txt");
+        await File.WriteAllTextAsync(testFile, "test");
+
+        // Act - Consecutive underscores should be filtered, making this equivalent to list_project_files
+        var result = await RunCliToolAsync("list__project__files", "{}");
+
+        // Assert - Should work correctly (underscores filtered out)
+        Assert.NotNull(result);
+        var jsonDoc = JsonDocument.Parse(result);
+        Assert.True(jsonDoc.RootElement.TryGetProperty("entries", out var entries));
+        // Should find at least the test.txt file
+        Assert.True(entries.GetArrayLength() > 0);
+    }
+
     private async Task<string> RunCliToolAsync(string toolName, string jsonInput, string? logFile = null)
     {
         var args = new List<string>

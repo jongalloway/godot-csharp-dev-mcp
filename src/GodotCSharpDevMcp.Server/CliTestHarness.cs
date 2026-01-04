@@ -75,7 +75,9 @@ public static class CliTestHarness
             // Optionally write to log file
             if (logFile != null)
             {
-                await File.WriteAllTextAsync(logFile, output);
+                // Validate log file path to prevent path traversal attacks
+                var logFilePath = ValidateLogFilePath(logFile, workspaceRoot);
+                await File.WriteAllTextAsync(logFilePath, output);
             }
 
             return 0;
@@ -92,18 +94,18 @@ public static class CliTestHarness
         // Map CLI tool names to method names (snake_case -> PascalCase)
         var methodName = ConvertToolNameToMethodName(toolName);
 
-        // Find the method
-        var method = typeof(FileSystemTools).GetMethod(methodName);
+        // Find the method (explicitly restrict to public instance methods)
+        var method = typeof(FileSystemTools).GetMethod(methodName, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
         if (method == null)
         {
             throw new InvalidOperationException($"Tool '{toolName}' not found. Available tools: list_project_files, read_file, write_file");
         }
 
-        // Get the request parameter type
+        // Get the request parameter type and validate method signature
         var parameters = method.GetParameters();
-        if (parameters.Length == 0 || parameters[0].ParameterType == typeof(CancellationToken))
+        if (parameters.Length != 2 || parameters[1].ParameterType != typeof(CancellationToken))
         {
-            throw new InvalidOperationException($"Tool '{toolName}' does not accept parameters");
+            throw new InvalidOperationException($"Tool '{toolName}' does not have the expected signature (request, CancellationToken)");
         }
 
         var requestType = parameters[0].ParameterType;
@@ -136,6 +138,35 @@ public static class CliTestHarness
             .Where(p => !string.IsNullOrEmpty(p))
             .Select(p => char.ToUpper(p[0]) + p.Substring(1)));
         return pascalCase + "Async";
+    }
+
+    /// <summary>
+    /// Validates the log file path to prevent path traversal attacks.
+    /// Ensures the log file is within the workspace root or is an absolute path outside workspace.
+    /// </summary>
+    private static string ValidateLogFilePath(string logFile, string workspaceRoot)
+    {
+        // If the log file path is absolute, use it as-is (user has explicit intent)
+        if (Path.IsPathFullyQualified(logFile))
+        {
+            return Path.GetFullPath(logFile);
+        }
+
+        // For relative paths, resolve against workspace root to prevent traversal
+        var absoluteLogPath = Path.GetFullPath(logFile, workspaceRoot);
+        
+        // Normalize paths for comparison
+        var normalizedWorkspace = Path.GetFullPath(workspaceRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var normalizedLog = Path.GetFullPath(absoluteLogPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        // Ensure the log file is within workspace when using relative paths
+        if (!normalizedLog.StartsWith(normalizedWorkspace + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+            !normalizedLog.Equals(normalizedWorkspace, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Log file path '{logFile}' attempts to write outside workspace root. Use an absolute path if this is intentional.");
+        }
+
+        return absoluteLogPath;
     }
 
     private static void PrintUsage()
