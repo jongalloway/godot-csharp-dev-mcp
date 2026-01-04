@@ -100,7 +100,9 @@ dotnet test ./GodotCSharpDevMcp.slnx --configuration Release
 
 ### CLI Test Harness
 
-For local development and smoke testing without requiring an MCP client, the server includes a built-in CLI test harness:
+For local development and smoke testing without requiring an MCP client, the server includes a built-in CLI test harness.
+
+[Full CLI Test Harness Documentation](./docs/CLI-Test-Harness.md)
 
 ```bash
 # Basic usage
@@ -109,30 +111,22 @@ dotnet run --project src/GodotCSharpDevMcp.Server -- --test <tool_name> <json_in
 # List all project files
 dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '{}'
 
-# List only C# files
-dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '{"includePatterns":["**/*.cs"]}'
-
 # Read a file
 dotnet run --project src/GodotCSharpDevMcp.Server -- --test read_file '{"path":"test.txt"}'
 
 # Write a file
 dotnet run --project src/GodotCSharpDevMcp.Server -- --test write_file '{"path":"new-file.txt","content":"Hello, World!"}'
 
-# Save output to log file
-dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '{}' output.log
+# Run smoke test
+bash scripts/cli-smoke-test.sh
 ```
 
-**Features:**
-- Invoke any tool by name with JSON input
-- Outputs stable, formatted JSON to stdout
-- Optional log file recording for reproducibility
-- Uses same environment variables as the MCP server
-- Perfect for smoke testing and workflow development
-
-**Available Tools:**
-- `list_project_files` - List project files with filtering and sorting
-- `read_file` - Read file contents with range support
-- `write_file` - Write files atomically
+**Key Features:**
+- 🔧 Invoke any tool by name with JSON input
+- 📋 Stable, formatted JSON output for easy diffing
+- 📝 Optional log file recording for reproducibility
+- 🔒 Same safety guarantees as MCP server (workspace isolation, read-only mode)
+- ⚡ Perfect for local development and automated smoke testing
 
 ---
 ## 🔒 Security & Configuration
