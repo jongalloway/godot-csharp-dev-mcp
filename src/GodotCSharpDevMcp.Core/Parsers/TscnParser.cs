@@ -221,8 +221,9 @@ public sealed partial class TscnParser
             // Insert after the last child
             var lastChild = children.OrderByDescending(c => c.LineNumber).First();
             
-            // Find the end of the last child's section (start after the child's header)
-            int lineIndex = lastChild.LineNumber; // This is 1-based from parsing, but we use it as index
+            // Find the end of the last child's section
+            // LineNumber is 1-based, so convert to 0-based for array indexing
+            int lineIndex = lastChild.LineNumber - 1;
             while (lineIndex < lines.Count)
             {
                 var line = lines[lineIndex].Trim();
@@ -241,8 +242,8 @@ public sealed partial class TscnParser
             var parentNode = FindNodeByPath(nodes, parentPath);
             if (parentNode != null)
             {
-                // Start after the parent node's header
-                int lineIndex = parentNode.LineNumber;
+                // LineNumber is 1-based, so convert to 0-based for array indexing
+                int lineIndex = parentNode.LineNumber - 1;
                 while (lineIndex < lines.Count)
                 {
                     var line = lines[lineIndex].Trim();
