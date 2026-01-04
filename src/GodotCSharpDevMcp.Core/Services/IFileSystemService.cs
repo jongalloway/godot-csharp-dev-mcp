@@ -99,4 +99,16 @@ public interface IFileSystemService
         AddNodeToSceneRequest request,
         long maxFileSizeBytes,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Creates a new Godot C# script file with idiomatic structure.
+    /// </summary>
+    /// <param name="request">The create C# script request.</param>
+    /// <param name="maxFileSizeBytes">Maximum file size allowed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The create C# script response.</returns>
+    Task<ToolResult<CreateCsharpScriptResponse>> CreateCsharpScriptAsync(
+        CreateCsharpScriptRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default);
 }

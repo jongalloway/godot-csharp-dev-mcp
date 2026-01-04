@@ -98,7 +98,7 @@ public static class CliTestHarness
         var method = typeof(FileSystemTools).GetMethod(methodName, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
         if (method == null)
         {
-            throw new InvalidOperationException($"Tool '{toolName}' not found. Available tools: list_project_files, read_file, write_file");
+            throw new InvalidOperationException($"Tool '{toolName}' not found. Available tools: list_project_files, read_file, write_file, search_project, create_scene, add_node_to_scene, create_csharp_script");
         }
 
         // Get the request parameter type and validate method signature

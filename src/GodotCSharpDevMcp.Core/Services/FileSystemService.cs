@@ -1050,4 +1050,242 @@ public sealed class FileSystemService : IFileSystemService
                 $"Failed to add node to scene: {ex.Message}");
         }
     }
+
+    public async Task<ToolResult<CreateCsharpScriptResponse>> CreateCsharpScriptAsync(
+        CreateCsharpScriptRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_isReadOnly)
+        {
+            return ToolResult<CreateCsharpScriptResponse>.Fail(
+                ToolErrorCode.ReadOnlyMode,
+                "Server is in read-only mode. Write operations are not allowed.");
+        }
+
+        try
+        {
+            // Validate inputs
+            if (string.IsNullOrWhiteSpace(request.Path))
+            {
+                return ToolResult<CreateCsharpScriptResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    "Path cannot be null or empty.");
+            }
+
+            if (!request.Path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            {
+                return ToolResult<CreateCsharpScriptResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    "Script path must end with .cs extension.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.ClassName))
+            {
+                return ToolResult<CreateCsharpScriptResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    "ClassName cannot be null or empty.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.BaseType))
+            {
+                return ToolResult<CreateCsharpScriptResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    "BaseType cannot be null or empty.");
+            }
+
+            // Validate identifiers (basic check for valid C# identifiers)
+            if (!IsValidCSharpIdentifier(request.ClassName))
+            {
+                return ToolResult<CreateCsharpScriptResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    $"ClassName '{request.ClassName}' is not a valid C# identifier.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Namespace) && !IsValidCSharpIdentifier(request.Namespace))
+            {
+                return ToolResult<CreateCsharpScriptResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    $"Namespace '{request.Namespace}' is not a valid C# identifier.");
+            }
+
+            // Generate the script content
+            var scriptContent = GenerateCSharpScript(
+                request.ClassName,
+                request.BaseType,
+                request.Namespace,
+                request.GenerateReady,
+                request.GenerateProcess);
+
+            // Validate content size
+            var contentBytes = Encoding.UTF8.GetByteCount(scriptContent);
+            if (contentBytes > maxFileSizeBytes)
+            {
+                return ToolResult<CreateCsharpScriptResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    $"Generated script size ({contentBytes} bytes) exceeds maximum allowed size ({maxFileSizeBytes} bytes).",
+                    new { ContentSizeBytes = contentBytes, MaxSizeBytes = maxFileSizeBytes });
+            }
+
+            // Resolve the absolute path
+            var absolutePath = ResolveWorkspacePath(request.Path);
+
+            // Create parent directories if requested
+            var directory = Path.GetDirectoryName(absolutePath);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                if (request.CreateParents)
+                {
+                    Directory.CreateDirectory(directory);
+                }
+                else
+                {
+                    return ToolResult<CreateCsharpScriptResponse>.Fail(
+                        ToolErrorCode.InvalidInput,
+                        $"Parent directory does not exist: {directory}");
+                }
+            }
+
+            // Atomic write using temp file + move
+            if (string.IsNullOrEmpty(directory))
+            {
+                directory = _workspaceRoot;
+            }
+
+            var tempPath = Path.Combine(
+                directory,
+                $".{Path.GetFileName(absolutePath)}.{Guid.NewGuid():N}.tmp");
+
+            try
+            {
+                await File.WriteAllTextAsync(tempPath, scriptContent, Encoding.UTF8, cancellationToken);
+                File.Move(tempPath, absolutePath, overwrite: true);
+            }
+            catch
+            {
+                // Clean up temp file on failure (best-effort)
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch
+                {
+                    // Ignore cleanup failures
+                }
+                throw;
+            }
+
+            return ToolResult<CreateCsharpScriptResponse>.Ok(new CreateCsharpScriptResponse
+            {
+                AbsolutePath = absolutePath,
+                BytesWritten = contentBytes,
+                ClassName = request.ClassName,
+                BaseType = request.BaseType,
+                Message = $"C# script '{request.ClassName}' created successfully at '{request.Path}'."
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ToolResult<CreateCsharpScriptResponse>.Fail(
+                ToolErrorCode.PathOutsideWorkspace,
+                ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return ToolResult<CreateCsharpScriptResponse>.Fail(
+                ToolErrorCode.InternalError,
+                $"Failed to create C# script: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Generates a C# script with idiomatic Godot 4 structure.
+    /// </summary>
+    private static string GenerateCSharpScript(
+        string className,
+        string baseType,
+        string? @namespace,
+        bool generateReady,
+        bool generateProcess)
+    {
+        var sb = new StringBuilder();
+
+        // Using directive
+        sb.AppendLine("using Godot;");
+        sb.AppendLine();
+
+        // Namespace (if provided)
+        var indent = "";
+        if (!string.IsNullOrWhiteSpace(@namespace))
+        {
+            sb.AppendLine($"namespace {@namespace};");
+            sb.AppendLine();
+        }
+
+        // Class declaration (partial class is idiomatic for Godot C#)
+        sb.AppendLine($"{indent}public partial class {className} : {baseType}");
+        sb.AppendLine($"{indent}{{");
+
+        var hasAnyMethod = generateReady || generateProcess;
+
+        // _Ready method
+        if (generateReady)
+        {
+            sb.AppendLine($"{indent}\tpublic override void _Ready()");
+            sb.AppendLine($"{indent}\t{{");
+            sb.AppendLine($"{indent}\t}}");
+        }
+
+        // _Process method
+        if (generateProcess)
+        {
+            if (generateReady)
+            {
+                sb.AppendLine();
+            }
+            sb.AppendLine($"{indent}\tpublic override void _Process(double delta)");
+            sb.AppendLine($"{indent}\t{{");
+            sb.AppendLine($"{indent}\t}}");
+        }
+
+        sb.AppendLine($"{indent}}}");
+
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Validates if a string is a valid C# identifier.
+    /// Basic validation - checks for valid start character and valid subsequent characters.
+    /// </summary>
+    private static bool IsValidCSharpIdentifier(string identifier)
+    {
+        if (string.IsNullOrWhiteSpace(identifier))
+            return false;
+
+        // Allow dots for namespaces
+        var parts = identifier.Split('.');
+        foreach (var part in parts)
+        {
+            if (string.IsNullOrWhiteSpace(part))
+                return false;
+
+            // Must start with letter or underscore
+            if (!char.IsLetter(part[0]) && part[0] != '_')
+                return false;
+
+            // Rest must be letters, digits, or underscores
+            for (int i = 1; i < part.Length; i++)
+            {
+                if (!char.IsLetterOrDigit(part[i]) && part[i] != '_')
+                    return false;
+            }
+        }
+
+        return true;
+    }
 }

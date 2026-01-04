@@ -127,4 +127,25 @@ public sealed class FileSystemTools
             _configuration.MaxFileSizeBytes,
             cancellationToken);
     }
+
+    /// <summary>
+    /// Creates a new Godot C# script file with idiomatic structure.
+    /// </summary>
+    [McpServerTool]
+    [Description("Create a Godot C# script with idiomatic Godot 4 structure. " +
+                 "Generates valid C# code with 'using Godot;', optional namespace, and 'partial class' declaration. " +
+                 "Supports optional _Ready and _Process method stubs. " +
+                 "Uses deterministic formatting for consistent output. " +
+                 "Enforces configured size limits and fails in read-only mode with ReadOnlyMode error. " +
+                 "Automatically creates parent directories if needed. " +
+                 "Never writes outside workspace root.")]
+    public async Task<ToolResult<CreateCsharpScriptResponse>> CreateCsharpScriptAsync(
+        CreateCsharpScriptRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return await _fileSystemService.CreateCsharpScriptAsync(
+            request,
+            _configuration.MaxFileSizeBytes,
+            cancellationToken);
+    }
 }
