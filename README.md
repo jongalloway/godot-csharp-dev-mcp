@@ -129,6 +129,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 - `read_file`: Read file contents with range support
 - `write_file`: Write files atomically
 - `search_project`: Search project files for text or regex patterns
+- `add_node_to_scene`: Add nodes to .tscn scene files deterministically
 
 For testing the server manually, you can use any MCP client or send JSON-RPC requests directly via stdin.
 ### CLI Test Harness
@@ -357,6 +358,70 @@ List files in `src/` directory only, max depth 2:
 {
   "relativeRoot": "src",
   "maxDepth": 2
+}
+```
+
+### `add_node_to_scene`
+
+Adds a node to a Godot .tscn scene file deterministically while preserving existing file structure.
+
+#### Features
+- **Deterministic output**: Properties serialized in sorted order for reproducibility
+- **Parent validation**: Ensures parent node exists before adding child
+- **Duplicate detection**: Prevents adding nodes with duplicate paths
+- **Atomic writes**: Uses temp file + move to prevent corruption
+- **Read-only mode protection**: Fails with clear error in read-only mode
+- **Workspace boundary enforcement**: Never modifies files outside workspace root
+- **Structure preservation**: Does not reorder unrelated parts of the scene
+
+[Full documentation](./docs/add_node_to_scene.md)
+
+#### Parameters
+
+```typescript
+{
+  scenePath: string;              // Path to .tscn file (relative to workspace root)
+  parentNodePath: string;         // Parent path ("." for root, "Player" for child)
+  nodeName: string;               // Name of the new node
+  nodeType: string;               // Node type (e.g., "CharacterBody2D", "Sprite2D")
+  properties?: {[key: string]: string}; // Optional properties (sorted for determinism)
+}
+```
+
+#### Response
+
+```typescript
+{
+  scenePath: string;              // Path to modified scene file
+  nodeName: string;               // Name of the added node
+  nodeFullPath: string;           // Full path of the added node
+  message: string;                // Success message
+}
+```
+
+#### Examples
+
+Add a player character to root:
+```json
+{
+  "scenePath": "scenes/main.tscn",
+  "parentNodePath": ".",
+  "nodeName": "Player",
+  "nodeType": "CharacterBody2D"
+}
+```
+
+Add a sprite with properties:
+```json
+{
+  "scenePath": "scenes/main.tscn",
+  "parentNodePath": "Player",
+  "nodeName": "Sprite",
+  "nodeType": "Sprite2D",
+  "properties": {
+    "position": "Vector2(0, 0)",
+    "scale": "Vector2(1.5, 1.5)"
+  }
 }
 ```
 
