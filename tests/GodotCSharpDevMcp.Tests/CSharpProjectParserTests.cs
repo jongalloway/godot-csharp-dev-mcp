@@ -126,4 +126,26 @@ public class CSharpProjectParserTests
         Assert.NotNull(result);
         Assert.Empty(result.TargetFrameworks);
     }
+
+    [Fact]
+    public void Parse_WithDuplicateFrameworks_ReturnsDistinctFrameworks()
+    {
+        // Arrange - multiple PropertyGroups with same TargetFramework
+        var content = @"<Project Sdk=""Microsoft.NET.Sdk"">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>";
+
+        // Act
+        var result = _parser.Parse(content);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Single(result.TargetFrameworks);
+        Assert.Contains("net8.0", result.TargetFrameworks);
+    }
 }

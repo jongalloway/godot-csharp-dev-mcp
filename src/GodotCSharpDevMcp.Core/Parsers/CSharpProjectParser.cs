@@ -28,21 +28,27 @@ public sealed class CSharpProjectParser
             // Find all PropertyGroup elements
             var propertyGroups = doc.Descendants("PropertyGroup");
 
+            // Use HashSet to avoid duplicates
+            var frameworks = new HashSet<string>();
+
             foreach (var propertyGroup in propertyGroups)
             {
                 // Extract TargetFramework or TargetFrameworks
                 var targetFramework = propertyGroup.Element("TargetFramework")?.Value;
                 if (!string.IsNullOrWhiteSpace(targetFramework))
                 {
-                    projectInfo.TargetFrameworks.Add(targetFramework);
+                    frameworks.Add(targetFramework);
                 }
 
                 var targetFrameworks = propertyGroup.Element("TargetFrameworks")?.Value;
                 if (!string.IsNullOrWhiteSpace(targetFrameworks))
                 {
                     // Split by semicolon for multiple target frameworks
-                    var frameworks = targetFrameworks.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                    projectInfo.TargetFrameworks.AddRange(frameworks);
+                    var frameworkList = targetFrameworks.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    foreach (var fw in frameworkList)
+                    {
+                        frameworks.Add(fw);
+                    }
                 }
 
                 // Extract AssemblyName (use first occurrence)
@@ -86,10 +92,16 @@ public sealed class CSharpProjectParser
                 }
             }
 
+            // Set the target frameworks as an immutable list
+            projectInfo = projectInfo with { TargetFrameworks = frameworks.ToList() };
+
             return projectInfo;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            // Log diagnostic details to stderr for debugging
+            Console.Error.WriteLine($"Error parsing .csproj file: {ex.Message}");
+            
             // Return empty project info on parse error
             return new CSharpProjectInfo();
         }

@@ -88,7 +88,7 @@ public sealed class GodotProjectParser
     /// Parses features from a PackedStringArray value.
     /// Expected format: PackedStringArray("4.4", "C#", "Forward+")
     /// </summary>
-    private static List<string> ParseFeatures(string featuresValue)
+    private static IReadOnlyList<string> ParseFeatures(string featuresValue)
     {
         var features = new List<string>();
         
@@ -100,13 +100,11 @@ public sealed class GodotProjectParser
             
             // Split by comma and extract quoted values
             var valueMatches = Regex.Matches(content, @"""([^""]+)""");
-            foreach (Match valueMatch in valueMatches)
-            {
-                if (valueMatch.Groups.Count > 1)
-                {
-                    features.Add(valueMatch.Groups[1].Value);
-                }
-            }
+            features.AddRange(
+                valueMatches
+                    .Where(m => m.Groups.Count > 1)
+                    .Select(m => m.Groups[1].Value)
+            );
         }
 
         return features;

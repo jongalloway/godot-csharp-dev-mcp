@@ -8,7 +8,7 @@ public sealed record CSharpProjectInfo
     /// <summary>
     /// Target framework(s) specified in the project.
     /// </summary>
-    public List<string> TargetFrameworks { get; init; } = new();
+    public IReadOnlyList<string> TargetFrameworks { get; init; } = Array.Empty<string>();
 
     /// <summary>
     /// Assembly name (if specified).

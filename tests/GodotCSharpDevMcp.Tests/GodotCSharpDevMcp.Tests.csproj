@@ -8,7 +8,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     
-    <!-- Allow .csproj files in Fixtures to be copied -->
+    <!-- Explicitly enable default items (true by default); fixture file copying is configured in ItemGroup below -->
     <EnableDefaultItems>true</EnableDefaultItems>
   </PropertyGroup>
 

@@ -18,5 +18,5 @@ public sealed record GodotProjectInfo
     /// <summary>
     /// Configured features relevant to C# usage (e.g., "C#", "Forward+", etc.).
     /// </summary>
-    public List<string> Features { get; init; } = new();
+    public IReadOnlyList<string> Features { get; init; } = Array.Empty<string>();
 }
