@@ -89,7 +89,7 @@ public class SafeFilesystemServiceTests : IDisposable
     {
         // Arrange
         var relativePath = "subfolder/test.txt";
-        var expectedPath = Path.Combine(_tempWorkspaceRoot, relativePath);
+        var expectedPath = Path.GetFullPath(Path.Combine(_tempWorkspaceRoot, relativePath));
 
         // Act
         var result = _service.ValidatePath(relativePath);
