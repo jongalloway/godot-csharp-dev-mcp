@@ -499,7 +499,7 @@ public sealed class FileSystemService : IFileSystemService
             }
             catch
             {
-                // Clean up temp file on failure (best-effort)
+                // Clean up temp file on failure (best-effort, ignore all cleanup errors)
                 try
                 {
                     if (File.Exists(tempPath))
@@ -507,9 +507,9 @@ public sealed class FileSystemService : IFileSystemService
                         File.Delete(tempPath);
                     }
                 }
-                catch (FileNotFoundException)
+                catch
                 {
-                    // Temp file was already deleted; ignore
+                    // Ignore all cleanup failures - this is best-effort
                 }
                 throw;
             }
