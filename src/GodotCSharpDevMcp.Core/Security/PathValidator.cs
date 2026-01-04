@@ -139,7 +139,7 @@ public sealed class PathValidator
         if (fileSize > _configuration.MaxFileSizeBytes)
         {
             throw new FileSizeLimitException(
-                $"File size limit exceeded. Size: {fileSize} bytes, Max: {_configuration.MaxFileSizeBytes} bytes",
+                "File size limit exceeded.",
                 fileSize,
                 _configuration.MaxFileSizeBytes);
         }
@@ -287,11 +287,11 @@ public sealed class PathValidator
             // Re-throw security exceptions
             throw;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             // If we can't determine symlink status, be conservative and reject
             // Log minimal diagnostic information without exposing sensitive details
-            Console.Error.WriteLine($"[PathValidator] ResolveSymlinks failed. Exception type: {ex.GetType().FullName}");
+            Console.Error.WriteLine("[PathValidator] ResolveSymlinks failed");
             throw new SecurityException("Unable to verify path safety. The path may contain symbolic links that cannot be resolved.");
         }
     }

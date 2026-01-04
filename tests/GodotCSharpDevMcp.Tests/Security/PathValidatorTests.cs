@@ -8,6 +8,7 @@ namespace GodotCSharpDevMcp.Tests.Security;
 public class PathValidatorTests : IDisposable
 {
     private readonly string _testWorkspaceRoot;
+    private const int ProcessTimeoutMs = 5000;
 
     public PathValidatorTests()
     {
@@ -547,7 +548,7 @@ public class PathValidatorTests : IDisposable
                     return; // Skip test if can't create symlink
                 }
                 
-                process1.WaitForExit(5000);
+                process1.WaitForExit(ProcessTimeoutMs);
                 if (process1.ExitCode != 0)
                 {
                     return; // Skip test if can't create symlink
@@ -571,7 +572,7 @@ public class PathValidatorTests : IDisposable
                     return; // Skip test if can't create symlink
                 }
                 
-                process2.WaitForExit(5000);
+                process2.WaitForExit(ProcessTimeoutMs);
                 if (process2.ExitCode != 0)
                 {
                     return; // Skip test if can't create symlink
