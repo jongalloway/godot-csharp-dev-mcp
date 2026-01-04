@@ -132,7 +132,9 @@ public static class CliTestHarness
         // Convert snake_case to PascalCase + Async suffix
         // list_project_files -> ListProjectFilesAsync
         var parts = toolName.Split('_');
-        var pascalCase = string.Concat(parts.Select(p => char.ToUpper(p[0]) + p.Substring(1)));
+        var pascalCase = string.Concat(parts
+            .Where(p => !string.IsNullOrEmpty(p))
+            .Select(p => char.ToUpper(p[0]) + p.Substring(1)));
         return pascalCase + "Async";
     }
 

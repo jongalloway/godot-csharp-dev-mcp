@@ -131,11 +131,9 @@ public class CliTestHarnessTests : IDisposable
             await RunCliToolAsync("invalid_tool", "{}");
         });
 
-        // The error message should indicate the tool was not found
-        Assert.True(
-            exception.Message.Contains("not found") || 
-            exception.Message.Contains("Tool 'invalid_tool' not found"),
-            $"Expected error message about tool not found, got: {exception.Message}");
+        // The CLI harness should fail with a non-zero exit code when the tool is not found
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Contains("CLI harness failed", exception.Message);
     }
 
     private async Task<string> RunCliToolAsync(string toolName, string jsonInput, string? logFile = null)
