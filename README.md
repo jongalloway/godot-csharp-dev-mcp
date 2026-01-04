@@ -1,5 +1,7 @@
 # Godot C# Dev MCP Server
 
+[![Build and Test](https://github.com/jongalloway/godot-csharp-dev-mcp/actions/workflows/build.yml/badge.svg)](https://github.com/jongalloway/godot-csharp-dev-mcp/actions/workflows/build.yml)
+
 A Model Context Protocol (MCP) server focused on **C#‑based Godot 4 development workflows**.  
 This project provides tools for project scaffolding, build/export automation, static analysis, and editor‑level operations — all tailored for C# developers building games with Godot.
 
@@ -128,8 +130,36 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 - `write_file`: Write files atomically
 
 For testing the server manually, you can use any MCP client or send JSON-RPC requests directly via stdin.
+### CLI Test Harness
 
----
+For local development and smoke testing without requiring an MCP client, the server includes a built-in CLI test harness.
+
+[Full CLI Test Harness Documentation](./docs/CLI-Test-Harness.md)
+
+```bash
+# Basic usage
+dotnet run --project src/GodotCSharpDevMcp.Server -- --test <tool_name> <json_input> [log_file]
+
+# List all project files
+dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '{}'
+
+# Read a file
+dotnet run --project src/GodotCSharpDevMcp.Server -- --test read_file '{"path":"test.txt"}'
+
+# Write a file
+dotnet run --project src/GodotCSharpDevMcp.Server -- --test write_file '{"path":"new-file.txt","content":"Hello, World!"}'
+
+# Run smoke test
+bash scripts/cli-smoke-test.sh
+```
+
+**Key Features:**
+- 🔧 Invoke any tool by name with JSON input
+- 📋 Stable, formatted JSON output for easy diffing
+- 📝 Optional log file recording for reproducibility
+- 🔒 Same safety guarantees as MCP server (workspace isolation, read-only mode)
+- ⚡ Perfect for local development and automated smoke testing
+
 ## 🔒 Security & Configuration
 
 The server implements a robust **configuration and safety model** to ensure all operations are deterministic and cannot escape the workspace. Key features:

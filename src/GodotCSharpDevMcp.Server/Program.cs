@@ -1,9 +1,18 @@
 ﻿using GodotCSharpDevMcp.Core.Configuration;
 using GodotCSharpDevMcp.Core.Services;
+using GodotCSharpDevMcp.Server;
 using GodotCSharpDevMcp.Server.Tools;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+
+// Check if running in CLI test mode
+if (args.Length > 0 && args[0] == "--test")
+{
+    var testArgs = args.Skip(1).ToArray();
+    var exitCode = await CliTestHarness.RunAsync(testArgs);
+    Environment.Exit(exitCode);
+}
 
 var builder = Host.CreateApplicationBuilder(args);
 
