@@ -9,6 +9,16 @@ This server **does not** provide runtime debugging or scene‑tree inspection.
 For runtime‑focused MCP tooling, see the excellent community project  
 **godot4-runtime-mcp**: <https://github.com/minghuiliu/godot4-runtime-mcp>
 
+## 📖 Table of Contents
+
+- [Quick Start](#-quick-start) - Get up and running in minutes
+- [Tool Catalog](#-tool-catalog) - Complete list of available tools
+- [Examples](#-examples) - Common workflows and usage patterns
+- [Configuration](#-configuration) - Environment variables and settings
+- [Security & Safety](#-security--configuration) - Workspace isolation and safety features
+- [Solution Layout](#-solution-layout) - Project structure and dependencies
+- [Project Parsing](#-project-parsing) - Understanding Godot + C# project files
+
 ---
 
 ## 🚀 Quick Start
@@ -35,7 +45,7 @@ dotnet build --configuration Release
 dotnet run --project src/GodotCSharpDevMcp.Server --configuration Release
 
 # OR use the built-in CLI test harness for quick testing
-dotnet run --project src/GodotCSharpDevMcp.Server -- --test ping '{"message":"hello"}'
+dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '{}'
 ```
 
 ### Your First Tool Call
@@ -603,10 +613,6 @@ dotnet run --project src/GodotCSharpDevMcp.Server -- \
   --test write_file '{"path":"test.txt","content":"Hello"}'
 # Returns: {"success":false,"error":{"code":"ReadOnlyMode","message":"..."}}
 ```
-
----
-
-## 🔒 Security & Configuration
 
 ---
 
