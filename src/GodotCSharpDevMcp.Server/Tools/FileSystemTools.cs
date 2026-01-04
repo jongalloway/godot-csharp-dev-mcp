@@ -107,4 +107,24 @@ public sealed class FileSystemTools
             _configuration.MaxFileSizeBytes,
             cancellationToken);
     }
+
+    /// <summary>
+    /// Adds a node to a .tscn scene file deterministically.
+    /// </summary>
+    [McpServerTool]
+    [Description("Add a node to a Godot .tscn scene file with deterministic output. " +
+                 "Preserves existing file structure and ordering. " +
+                 "Validates parent node exists and prevents duplicate nodes. " +
+                 "Properties are serialized in sorted order for consistency. " +
+                 "Never modifies files outside workspace root. " +
+                 "Fails in read-only mode with ReadOnlyMode error.")]
+    public async Task<ToolResult<AddNodeToSceneResponse>> AddNodeToSceneAsync(
+        AddNodeToSceneRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return await _fileSystemService.AddNodeToSceneAsync(
+            request,
+            _configuration.MaxFileSizeBytes,
+            cancellationToken);
+    }
 }

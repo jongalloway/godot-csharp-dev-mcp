@@ -885,4 +885,169 @@ public sealed class FileSystemService : IFileSystemService
                 $"Failed to create scene: {ex.Message}");
         }
     }
+
+    public async Task<ToolResult<AddNodeToSceneResponse>> AddNodeToSceneAsync(
+        AddNodeToSceneRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        // Validate input
+        if (string.IsNullOrWhiteSpace(request.ScenePath))
+        {
+            return ToolResult<AddNodeToSceneResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "ScenePath cannot be null or empty.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ParentNodePath))
+        {
+            return ToolResult<AddNodeToSceneResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "ParentNodePath cannot be null or empty.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.NodeName))
+        {
+            return ToolResult<AddNodeToSceneResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "NodeName cannot be null or empty.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.NodeType))
+        {
+            return ToolResult<AddNodeToSceneResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                "NodeType cannot be null or empty.");
+        }
+
+        // Check read-only mode
+        if (_isReadOnly)
+        {
+            return ToolResult<AddNodeToSceneResponse>.Fail(
+                ToolErrorCode.ReadOnlyMode,
+                "Cannot modify scene file in read-only mode.");
+        }
+
+        string absolutePath;
+        try
+        {
+            absolutePath = ResolveWorkspacePath(request.ScenePath);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ToolResult<AddNodeToSceneResponse>.Fail(
+                ToolErrorCode.PathOutsideWorkspace,
+                ex.Message);
+        }
+
+        try
+        {
+            // Check if file exists
+            if (!File.Exists(absolutePath))
+            {
+                return ToolResult<AddNodeToSceneResponse>.Fail(
+                    ToolErrorCode.NotFound,
+                    $"Scene file not found: {request.ScenePath}");
+            }
+
+            // Check if it's a .tscn file
+            if (!absolutePath.EndsWith(".tscn", StringComparison.OrdinalIgnoreCase))
+            {
+                return ToolResult<AddNodeToSceneResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    "Scene file must have .tscn extension.");
+            }
+
+            // Read the existing scene file
+            var content = await File.ReadAllTextAsync(absolutePath, cancellationToken);
+
+            // Check size limit
+            var contentBytes = Encoding.UTF8.GetByteCount(content);
+            if (contentBytes > maxFileSizeBytes)
+            {
+                return ToolResult<AddNodeToSceneResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    $"Scene file exceeds maximum size limit of {maxFileSizeBytes} bytes.");
+            }
+
+            // Use TscnParser to add the node
+            var parser = new Parsers.TscnParser();
+            var modifiedContent = parser.AddNode(
+                content,
+                request.ParentNodePath,
+                request.NodeName,
+                request.NodeType,
+                request.Properties);
+
+            // Check modified content size
+            var modifiedBytes = Encoding.UTF8.GetByteCount(modifiedContent);
+            if (modifiedBytes > maxFileSizeBytes)
+            {
+                return ToolResult<AddNodeToSceneResponse>.Fail(
+                    ToolErrorCode.InvalidInput,
+                    $"Modified scene file would exceed maximum size limit of {maxFileSizeBytes} bytes.");
+            }
+
+            // Write the modified content atomically
+            var directory = Path.GetDirectoryName(absolutePath);
+            if (string.IsNullOrEmpty(directory))
+            {
+                directory = _workspaceRoot;
+            }
+
+            var tempPath = Path.Combine(
+                directory,
+                $".{Path.GetFileName(absolutePath)}.{Guid.NewGuid():N}.tmp");
+
+            try
+            {
+                await File.WriteAllTextAsync(tempPath, modifiedContent, Encoding.UTF8, cancellationToken);
+                File.Move(tempPath, absolutePath, overwrite: true);
+            }
+            catch
+            {
+                // Clean up temp file on failure (best-effort, ignore all cleanup errors)
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch
+                {
+                    // Ignore all cleanup failures - this is best-effort
+                }
+                throw;
+            }
+
+            // Build the full node path
+            var nodeFullPath = request.ParentNodePath == "."
+                ? request.NodeName
+                : $"{request.ParentNodePath}/{request.NodeName}";
+
+            return ToolResult<AddNodeToSceneResponse>.Ok(new AddNodeToSceneResponse
+            {
+                ScenePath = request.ScenePath,
+                NodeName = request.NodeName,
+                NodeFullPath = nodeFullPath,
+                Message = $"Successfully added node '{nodeFullPath}' to scene '{request.ScenePath}'."
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Covers parser validation errors (e.g., parent not found, duplicates)
+            return ToolResult<AddNodeToSceneResponse>.Fail(
+                ToolErrorCode.InvalidInput,
+                ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return ToolResult<AddNodeToSceneResponse>.Fail(
+                ToolErrorCode.InternalError,
+                $"Failed to add node to scene: {ex.Message}");
+        }
+    }
 }
