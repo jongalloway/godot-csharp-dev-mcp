@@ -150,16 +150,7 @@ public sealed class TscnParser
 
         // Insert the new node section
         var lines = content.Split('\n').ToList();
-        
-        // Remove trailing newline if present in the last line for clean insertion
-        if (insertionIndex < lines.Count && string.IsNullOrWhiteSpace(lines[insertionIndex]))
-        {
-            lines.Insert(insertionIndex, newNodeSection.ToString().TrimEnd('\r', '\n'));
-        }
-        else
-        {
-            lines.Insert(insertionIndex, newNodeSection.ToString().TrimEnd('\r', '\n'));
-        }
+        lines.Insert(insertionIndex, newNodeSection.ToString().TrimEnd('\r', '\n'));
 
         return string.Join('\n', lines);
     }
