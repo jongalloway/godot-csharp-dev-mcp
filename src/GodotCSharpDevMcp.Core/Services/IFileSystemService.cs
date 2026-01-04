@@ -75,4 +75,16 @@ public interface IFileSystemService
     Task<ToolResult<SearchProjectResponse>> SearchProjectAsync(
         SearchProjectRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds a node to a .tscn scene file deterministically.
+    /// </summary>
+    /// <param name="request">The add node request.</param>
+    /// <param name="maxFileSizeBytes">Maximum file size allowed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The add node response.</returns>
+    Task<ToolResult<AddNodeToSceneResponse>> AddNodeToSceneAsync(
+        AddNodeToSceneRequest request,
+        long maxFileSizeBytes,
+        CancellationToken cancellationToken = default);
 }
