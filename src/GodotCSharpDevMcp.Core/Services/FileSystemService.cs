@@ -1231,8 +1231,6 @@ public sealed class FileSystemService : IFileSystemService
         sb.AppendLine($"{indent}public partial class {className} : {baseType}");
         sb.AppendLine($"{indent}{{");
 
-        var hasAnyMethod = generateReady || generateProcess;
-
         // _Ready method
         if (generateReady)
         {
