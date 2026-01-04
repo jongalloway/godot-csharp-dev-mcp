@@ -7,6 +7,9 @@
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    
+    <!-- Allow .csproj files in Fixtures to be copied -->
+    <EnableDefaultItems>true</EnableDefaultItems>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,6 +26,15 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\GodotCSharpDevMcp.Core\GodotCSharpDevMcp.Core.csproj" />
     <ProjectReference Include="..\..\src\GodotCSharpDevMcp.Server\GodotCSharpDevMcp.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Fixtures\**\*.godot">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <Content Include="Fixtures\**\*.csproj">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

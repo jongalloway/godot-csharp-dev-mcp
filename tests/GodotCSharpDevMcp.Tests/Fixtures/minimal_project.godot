@@ -1,0 +1,7 @@
+; Minimal project.godot file with only project name
+
+config_version=5
+
+[application]
+
+config/name="Minimal Game"
