@@ -99,6 +99,21 @@ dotnet test ./GodotCSharpDevMcp.slnx --configuration Release
 ```
 
 ---
+## 🔒 Security & Configuration
+
+The server implements a robust **configuration and safety model** to ensure all operations are deterministic and cannot escape the workspace. Key features:
+
+- **Workspace Isolation**: All file operations are confined to a configured workspace root
+- **Read-Only Mode**: Optional mode that prevents all write operations
+- **File Size Limits**: Configurable limits to prevent memory exhaustion
+- **Path Patterns**: Allowlist/denylist support using glob patterns
+- **Path Validation**: Cross-platform path normalization and boundary checking
+
+For detailed information, see [Configuration & Safety Documentation](./docs/Configuration-And-Safety.md).
+
+**Known Limitations**: Glob pattern `?` single-character wildcard is not supported. See [issue #70](https://github.com/jongalloway/godot-csharp-dev-mcp/issues/70) for details and workarounds.
+
+---
 
 ## 📋 Tool Result Format
 
