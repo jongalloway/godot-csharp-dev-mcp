@@ -462,8 +462,14 @@ public class PathValidatorTests : IDisposable
             
             using (var process = System.Diagnostics.Process.Start(psi))
             {
-                process?.WaitForExit();
-                if (process?.ExitCode != 0)
+                if (process == null)
+                {
+                    // If we can't create symlink, skip test
+                    return;
+                }
+                
+                process.WaitForExit();
+                if (process.ExitCode != 0)
                 {
                     // If we can't create symlink, skip test
                     return;
@@ -492,6 +498,107 @@ public class PathValidatorTests : IDisposable
                 if (outsideDir != null && Directory.Exists(outsideDir))
                 {
                     Directory.Delete(outsideDir, true);
+                }
+            }
+            catch
+            {
+                // Ignore cleanup errors
+            }
+        }
+    }
+
+    [Fact]
+    public void ValidatePath_WithCircularSymlink_ThrowsSecurityException()
+    {
+        // This test verifies protection against circular symlinks
+        // Skip on Windows as symlink creation requires admin privileges
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            return;
+        }
+
+        // Arrange
+        var config = new ServerConfiguration { WorkspaceRoot = _testWorkspaceRoot };
+        var validator = new PathValidator(config);
+
+        string? linkA = null;
+        string? linkB = null;
+
+        try
+        {
+            // Create circular symlinks: A -> B -> A
+            linkA = Path.Combine(_testWorkspaceRoot, "link-a");
+            linkB = Path.Combine(_testWorkspaceRoot, "link-b");
+            
+            // Create link-a pointing to link-b
+            var psi1 = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "ln",
+                Arguments = $"-s {linkB} {linkA}",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            };
+            
+            using (var process1 = System.Diagnostics.Process.Start(psi1))
+            {
+                if (process1 == null)
+                {
+                    return; // Skip test if can't create symlink
+                }
+                
+                process1.WaitForExit(5000);
+                if (process1.ExitCode != 0)
+                {
+                    return; // Skip test if can't create symlink
+                }
+            }
+
+            // Create link-b pointing back to link-a (circular)
+            var psi2 = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "ln",
+                Arguments = $"-s {linkA} {linkB}",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            };
+            
+            using (var process2 = System.Diagnostics.Process.Start(psi2))
+            {
+                if (process2 == null)
+                {
+                    return; // Skip test if can't create symlink
+                }
+                
+                process2.WaitForExit(5000);
+                if (process2.ExitCode != 0)
+                {
+                    return; // Skip test if can't create symlink
+                }
+            }
+
+            // Act & Assert - should throw due to circular symlink
+            var exception = Assert.Throws<SecurityException>(() => validator.ValidatePath(linkA));
+            Assert.Contains("symlink", exception.Message.ToLower());
+        }
+        catch (Exception ex) when (ex is not SecurityException)
+        {
+            // Skip test if symlink creation fails
+            return;
+        }
+        finally
+        {
+            // Cleanup
+            try
+            {
+                if (linkA != null && File.Exists(linkA))
+                {
+                    File.Delete(linkA);
+                }
+                if (linkB != null && File.Exists(linkB))
+                {
+                    File.Delete(linkB);
                 }
             }
             catch

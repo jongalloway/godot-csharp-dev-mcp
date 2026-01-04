@@ -52,17 +52,17 @@ public sealed class ServerConfiguration
 
         if (!Path.IsPathFullyQualified(WorkspaceRoot))
         {
-            throw new ArgumentException($"WorkspaceRoot must be an absolute path. Got: {WorkspaceRoot}", nameof(WorkspaceRoot));
+            throw new ArgumentException("WorkspaceRoot must be an absolute path.", nameof(WorkspaceRoot));
         }
 
         if (!Directory.Exists(WorkspaceRoot))
         {
-            throw new ArgumentException($"WorkspaceRoot directory does not exist: {WorkspaceRoot}", nameof(WorkspaceRoot));
+            throw new ArgumentException("WorkspaceRoot directory does not exist.", nameof(WorkspaceRoot));
         }
 
         if (MaxFileSizeBytes <= 0)
         {
-            throw new ArgumentException($"MaxFileSizeBytes must be positive. Got: {MaxFileSizeBytes}", nameof(MaxFileSizeBytes));
+            throw new ArgumentException("MaxFileSizeBytes must be positive.", nameof(MaxFileSizeBytes));
         }
     }
 }

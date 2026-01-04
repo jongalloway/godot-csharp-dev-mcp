@@ -40,7 +40,7 @@ The `ServerConfiguration` class defines all safety boundaries and operational li
   - Default: `null` (all files allowed)
   - Description: Optional glob patterns that files must match to be accessed.
   - Pattern syntax: Supports `*` (wildcard) and `**` (recursive directory matching)
-   - Note: Uses Microsoft.Extensions.FileSystemGlobbing which does not support `?` for single character matching. See https://github.com/jongalloway/godot-csharp-dev-mcp/issues/70 for details and workarounds.
+  - Note: Uses Microsoft.Extensions.FileSystemGlobbing which does not support `?` for single-character matching. See [issue #70](https://github.com/jongalloway/godot-csharp-dev-mcp/issues/70) for workarounds.
   - Examples:
     - `*.cs` - Only C# files
     - `**/*.tscn` - Scene files in any subdirectory

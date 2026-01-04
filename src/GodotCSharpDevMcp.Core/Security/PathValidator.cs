@@ -75,37 +75,35 @@ public sealed class PathValidator
         // Check if path is within workspace root
         if (!IsWithinWorkspace(normalizedPath))
         {
-            throw new SecurityException(
-                $"Access denied: Path is outside workspace root. Path: {path}, Workspace: {_configuration.WorkspaceRoot}");
+            throw new SecurityException("Access denied: Path is outside workspace root.");
         }
 
         // Check against denylist patterns (takes precedence)
         if (MatchesAnyPattern(normalizedPath, _denylistMatcher))
         {
-            throw new SecurityException($"Access denied: Path matches denylist pattern. Path: {path}");
+            throw new SecurityException("Access denied: Path matches denylist pattern.");
         }
 
         // Check against allowlist patterns if configured
         if (_allowlistMatcher != null && !MatchesAnyPattern(normalizedPath, _allowlistMatcher))
         {
-            throw new SecurityException($"Access denied: Path does not match allowlist pattern. Path: {path}");
+            throw new SecurityException("Access denied: Path does not match allowlist pattern.");
         }
 
         // Check if path exists if required
         if (requireExisting && !File.Exists(normalizedPath) && !Directory.Exists(normalizedPath))
         {
-            throw new SecurityException($"Path does not exist: {path}");
+            throw new SecurityException("Path does not exist.");
         }
 
         // Resolve symlinks to prevent workspace escape
         // If the path exists, check if it's a symlink and ensure the target is within workspace
         if (File.Exists(normalizedPath) || Directory.Exists(normalizedPath))
         {
-            string resolvedPath = ResolveSymlinks(normalizedPath);
+            string resolvedPath = ResolveSymlinks(normalizedPath, maxDepth: 40);
             if (!IsWithinWorkspace(resolvedPath))
             {
-                throw new SecurityException(
-                    $"Access denied: Symlink target is outside workspace root. Path: {path}, Target: {resolvedPath}");
+                throw new SecurityException("Access denied: Symlink target is outside workspace root.");
             }
             normalizedPath = resolvedPath;
         }
@@ -124,8 +122,7 @@ public sealed class PathValidator
     {
         if (_configuration.ReadOnlyMode)
         {
-            throw new ReadOnlyModeException(
-                $"Write operation denied: Server is in read-only mode. Path: {path}");
+            throw new ReadOnlyModeException("Write operation denied: Server is in read-only mode.");
         }
 
         return ValidatePath(path, requireExisting: false);
@@ -142,7 +139,7 @@ public sealed class PathValidator
         if (fileSize > _configuration.MaxFileSizeBytes)
         {
             throw new FileSizeLimitException(
-                $"File size limit exceeded. File: {filePath}, Size: {fileSize} bytes, Max: {_configuration.MaxFileSizeBytes} bytes",
+                $"File size limit exceeded. Size: {fileSize} bytes, Max: {_configuration.MaxFileSizeBytes} bytes",
                 fileSize,
                 _configuration.MaxFileSizeBytes);
         }
@@ -229,18 +226,27 @@ public sealed class PathValidator
     /// <summary>
     /// Resolves symbolic links in a path to their final target.
     /// Returns the normalized path of the final target.
+    /// Protects against circular symlinks by limiting recursion depth.
     /// </summary>
     /// <param name="path">The path to resolve.</param>
+    /// <param name="maxDepth">Maximum symlink resolution depth to prevent infinite recursion (default: 40, similar to Linux MAXSYMLINKS).</param>
+    /// <param name="currentDepth">Current recursion depth (used internally).</param>
     /// <returns>The normalized path after resolving all symlinks.</returns>
-    private string ResolveSymlinks(string path)
+    private string ResolveSymlinks(string path, int maxDepth = 40, int currentDepth = 0)
     {
+        // Prevent infinite recursion from circular symlinks
+        if (currentDepth >= maxDepth)
+        {
+            throw new SecurityException("Unable to verify path safety. Symlink chain exceeds maximum depth (possible circular reference).");
+        }
+
         try
         {
             // Check if it's a file
             if (File.Exists(path))
             {
                 var fileInfo = new FileInfo(path);
-                // On .NET 6+, LinkTarget property is available for symlink detection
+                // LinkTarget property is available in .NET 6+
                 if (fileInfo.LinkTarget != null)
                 {
                     // Resolve the link target
@@ -251,14 +257,14 @@ public sealed class PathValidator
                         target = Path.GetFullPath(target, Path.GetDirectoryName(path) ?? _configuration.WorkspaceRoot);
                     }
                     // Recursively resolve in case of chained symlinks
-                    return NormalizePath(ResolveSymlinks(target));
+                    return NormalizePath(ResolveSymlinks(target, maxDepth, currentDepth + 1));
                 }
             }
             // Check if it's a directory
             else if (Directory.Exists(path))
             {
                 var dirInfo = new DirectoryInfo(path);
-                // On .NET 6+, LinkTarget property is available for symlink detection
+                // LinkTarget property is available in .NET 6+
                 if (dirInfo.LinkTarget != null)
                 {
                     // Resolve the link target
@@ -269,17 +275,23 @@ public sealed class PathValidator
                         target = Path.GetFullPath(target, Path.GetDirectoryName(path) ?? _configuration.WorkspaceRoot);
                     }
                     // Recursively resolve in case of chained symlinks
-                    return NormalizePath(ResolveSymlinks(target));
+                    return NormalizePath(ResolveSymlinks(target, maxDepth, currentDepth + 1));
                 }
             }
 
             // Not a symlink or path doesn't exist yet (which is fine for new files)
             return NormalizePath(path);
         }
-        catch (Exception)
+        catch (SecurityException)
+        {
+            // Re-throw security exceptions
+            throw;
+        }
+        catch (Exception ex)
         {
             // If we can't determine symlink status, be conservative and reject
-            // Don't expose inner exception details for security reasons
+            // Log minimal diagnostic information without exposing sensitive details
+            Console.Error.WriteLine($"[PathValidator] ResolveSymlinks failed. Exception type: {ex.GetType().FullName}");
             throw new SecurityException("Unable to verify path safety. The path may contain symbolic links that cannot be resolved.");
         }
     }
