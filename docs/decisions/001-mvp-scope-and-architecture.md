@@ -164,7 +164,7 @@ dotnet run --project src/GodotCSharpDevMcp.Server
 
 ## Related Documents
 
-- [PRD: Open Questions](../PRD.md#open-questions)
+- [PRD: Architecture Decisions](../PRD.md#architecture-decisions)
 - [Configuration & Safety Documentation](../Configuration-And-Safety.md)
 - [README: Tool Catalog](../../README.md#-tool-catalog)
 
@@ -179,7 +179,7 @@ dotnet run --project src/GodotCSharpDevMcp.Server
    - [ ] Issue: Add hot-reload workflows (depends on in-editor integration)
    - [ ] Issue: Add multi-project solution support (Phase 3 or 5)
 4. ✅ Document read-only mode usage in README and Configuration-And-Safety.md
-5. Validate that all existing tools align with these decisions
+5. ✅ Validate that all existing tools align with these decisions
 
 ---
 
