@@ -28,6 +28,21 @@ For runtime‑focused MCP tooling, see the excellent community project
 
 ### Installation
 
+#### Option 1: Install as a .NET Tool (Recommended)
+
+```bash
+# Install globally from NuGet
+dotnet tool install --global GodotCSharpDevMcp
+
+# Run the MCP server
+godot-csharp-dev-mcp
+
+# Or use the CLI test harness
+godot-csharp-dev-mcp --test list_project_files '{}'
+```
+
+#### Option 2: Build from Source
+
 ```bash
 # Clone the repository
 git clone https://github.com/jongalloway/godot-csharp-dev-mcp.git
@@ -40,10 +55,15 @@ dotnet build --configuration Release
 ### Running the Server
 
 ```bash
-# Run the MCP server (waits for JSON-RPC messages on stdin)
+# If installed as a tool
+godot-csharp-dev-mcp
+
+# If building from source
 dotnet run --project src/GodotCSharpDevMcp.Server --configuration Release
 
-# OR use the built-in CLI test harness for quick testing
+# Use the built-in CLI test harness for quick testing
+godot-csharp-dev-mcp --test list_project_files '{}'
+# OR (from source)
 dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '{}'
 ```
 
@@ -52,7 +72,10 @@ dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '
 Try the `list_project_files` tool to verify the server is working:
 
 ```bash
-# Using the CLI test harness
+# Using the CLI test harness (if installed as tool)
+godot-csharp-dev-mcp --test list_project_files '{}'
+
+# OR (if building from source)
 dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '{}'
 
 # Expected output: JSON list of files in current directory
@@ -65,7 +88,11 @@ Create a simple C# script:
 export GODOT_WORKSPACE_ROOT=/tmp/my-godot-project
 mkdir -p $GODOT_WORKSPACE_ROOT
 
-# Create a player script
+# Create a player script (if installed as tool)
+godot-csharp-dev-mcp --test create_csharp_script \
+  '{"path":"Player.cs","className":"Player","baseType":"Node2D","generateReady":true}'
+
+# OR (if building from source)
 dotnet run --project src/GodotCSharpDevMcp.Server -- --test create_csharp_script \
   '{"path":"Player.cs","className":"Player","baseType":"Node2D","generateReady":true}'
 ```
@@ -236,21 +263,23 @@ For local development and smoke testing without requiring an MCP client, the ser
 [Full CLI Test Harness Documentation](./docs/CLI-Test-Harness.md)
 
 ```bash
-# Basic usage
-dotnet run --project src/GodotCSharpDevMcp.Server -- --test <tool_name> <json_input> [log_file]
+# Basic usage (if installed as tool)
+godot-csharp-dev-mcp --test <tool_name> <json_input> [log_file]
 
 # List all project files
-dotnet run --project src/GodotCSharpDevMcp.Server -- --test list_project_files '{}'
+godot-csharp-dev-mcp --test list_project_files '{}'
 
 # Read a file
-dotnet run --project src/GodotCSharpDevMcp.Server -- --test read_file '{"path":"test.txt"}'
+godot-csharp-dev-mcp --test read_file '{"path":"test.txt"}'
 
 # Write a file
-dotnet run --project src/GodotCSharpDevMcp.Server -- --test write_file '{"path":"new-file.txt","content":"Hello, World!"}'
+godot-csharp-dev-mcp --test write_file '{"path":"new-file.txt","content":"Hello, World!"}'
 
 # Run smoke test
 bash scripts/cli-smoke-test.sh
 ```
+
+> **Note:** If building from source, use `dotnet run --project src/GodotCSharpDevMcp.Server --` instead of `godot-csharp-dev-mcp`.
 
 **Key Features:**
 - 🔧 Invoke any tool by name with JSON input
@@ -302,8 +331,7 @@ Enumerate project files with filtering, sorting, and depth control.
 **Example:**
 ```bash
 # List all C# scripts
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test list_project_files '{"includePatterns":["**/*.cs"]}'
+godot-csharp-dev-mcp --test list_project_files '{"includePatterns":["**/*.cs"]}'
 ```
 
 [Full documentation](./docs/list_project_files.md)
@@ -338,12 +366,10 @@ Read file contents as UTF-8 text with range support.
 **Example:**
 ```bash
 # Read entire file
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test read_file '{"path":"Player.cs"}'
+godot-csharp-dev-mcp --test read_file '{"path":"Player.cs"}'
 
 # Read lines 10-20
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test read_file '{"path":"Player.cs","startLine":10,"endLine":20}'
+godot-csharp-dev-mcp --test read_file '{"path":"Player.cs","startLine":10,"endLine":20}'
 ```
 
 [Full documentation](./docs/read_file.md)
@@ -373,8 +399,7 @@ Write UTF-8 text to a file atomically.
 
 **Example:**
 ```bash
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test write_file '{"path":"test.txt","content":"Hello, World!"}'
+godot-csharp-dev-mcp --test write_file '{"path":"test.txt","content":"Hello, World!"}'
 ```
 
 [Full documentation](./docs/write_file.md)
@@ -416,8 +441,7 @@ Search project files for text or regex patterns.
 **Example:**
 ```bash
 # Search for "Player" in all C# files
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test search_project '{"pattern":"Player","includePatterns":["**/*.cs"]}'
+godot-csharp-dev-mcp --test search_project '{"pattern":"Player","includePatterns":["**/*.cs"]}'
 ```
 
 [Full documentation](./docs/search_project.md)
@@ -457,8 +481,7 @@ Create deterministic Godot 4 scene files (.tscn).
 
 **Example:**
 ```bash
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test create_scene '{"path":"main.tscn","rootNodeName":"Main","rootNodeType":"Node2D"}'
+godot-csharp-dev-mcp --test create_scene '{"path":"main.tscn","rootNodeName":"Main","rootNodeType":"Node2D"}'
 ```
 
 [Full documentation](./docs/create_scene.md)
@@ -493,8 +516,7 @@ Add a node to an existing .tscn file deterministically.
 **Example:**
 ```bash
 # Add player to root
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test add_node_to_scene \
+godot-csharp-dev-mcp --test add_node_to_scene \
   '{"scenePath":"main.tscn","parentNodePath":".","nodeName":"Player","nodeType":"CharacterBody2D"}'
 ```
 
@@ -535,8 +557,7 @@ Generate idiomatic Godot 4 C# scripts.
 **Example:**
 ```bash
 # Create player script with methods
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test create_csharp_script \
+godot-csharp-dev-mcp --test create_csharp_script \
   '{"path":"Player.cs","className":"Player","baseType":"CharacterBody2D","generateReady":true,"generateProcess":true}'
 ```
 
@@ -569,29 +590,23 @@ This example creates a simple game scene with a player character.
 export GODOT_WORKSPACE_ROOT=/tmp/my-game
 mkdir -p $GODOT_WORKSPACE_ROOT
 
-# Note: Replace with the path where you cloned this repository
-# For example: ~/godot-csharp-dev-mcp or /path/to/godot-csharp-dev-mcp
-export PROJECT_ROOT=~/godot-csharp-dev-mcp
-
 # 1. Create main scene
-dotnet run --project $PROJECT_ROOT/src/GodotCSharpDevMcp.Server -- \
-  --test create_scene \
+godot-csharp-dev-mcp --test create_scene \
   '{"path":"scenes/main.tscn","rootNodeName":"Main","rootNodeType":"Node2D"}'
 
 # 2. Add a player node to the scene
-dotnet run --project $PROJECT_ROOT/src/GodotCSharpDevMcp.Server -- \
-  --test add_node_to_scene \
+godot-csharp-dev-mcp --test add_node_to_scene \
   '{"scenePath":"scenes/main.tscn","parentNodePath":".","nodeName":"Player","nodeType":"CharacterBody2D"}'
 
 # 3. Create the player script
-dotnet run --project $PROJECT_ROOT/src/GodotCSharpDevMcp.Server -- \
-  --test create_csharp_script \
+godot-csharp-dev-mcp --test create_csharp_script \
   '{"path":"scripts/Player.cs","className":"Player","baseType":"CharacterBody2D","namespace":"MyGame","generateReady":true,"generateProcess":true}'
 
 # 4. List all files to verify
-dotnet run --project $PROJECT_ROOT/src/GodotCSharpDevMcp.Server -- \
-  --test list_project_files '{}'
+godot-csharp-dev-mcp --test list_project_files '{}'
 ```
+
+> **Note:** If building from source, prefix each command with `dotnet run --project src/GodotCSharpDevMcp.Server --` instead of using `godot-csharp-dev-mcp`.
 
 ### Example 2: Search and Modify Code
 
@@ -599,13 +614,11 @@ Find all C# files that mention "Player" and read them.
 
 ```bash
 # Search for "Player" in all C# files
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test search_project \
+godot-csharp-dev-mcp --test search_project \
   '{"pattern":"Player","includePatterns":["**/*.cs"],"contextLines":2}'
 
 # Read a specific file
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test read_file '{"path":"scripts/Player.cs"}'
+godot-csharp-dev-mcp --test read_file '{"path":"scripts/Player.cs"}'
 ```
 
 ### Example 3: Safe Read-Only Mode
@@ -617,12 +630,10 @@ Enable read-only mode to inspect a project without modifications.
 export GODOT_WORKSPACE_READONLY=true
 
 # List files (works)
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test list_project_files '{}'
+godot-csharp-dev-mcp --test list_project_files '{}'
 
 # Try to write (fails with ReadOnlyMode error)
-dotnet run --project src/GodotCSharpDevMcp.Server -- \
-  --test write_file '{"path":"test.txt","content":"Hello"}'
+godot-csharp-dev-mcp --test write_file '{"path":"test.txt","content":"Hello"}'
 # Returns: {"success":false,"error":{"code":"ReadOnlyMode","message":"..."}}
 ```
 

@@ -14,6 +14,26 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <!-- .NET Tool Packaging -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>godot-csharp-dev-mcp</ToolCommandName>
+    <PackageId>GodotCSharpDevMcp</PackageId>
+
+    <!-- NuGet Package Metadata -->
+    <Version>1.0.0</Version>
+    <Authors>Jon Galloway</Authors>
+    <Description>A Model Context Protocol (MCP) server for C#-based Godot 4 development workflows. Provides tools for project scaffolding, build/export automation, static analysis, and editor-level operations tailored for C# developers building games with Godot.</Description>
+    <PackageProjectUrl>https://github.com/jongalloway/godot-csharp-dev-mcp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jongalloway/godot-csharp-dev-mcp</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>godot;csharp;mcp;model-context-protocol;game-development;dotnet-tool</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
 </Project>
