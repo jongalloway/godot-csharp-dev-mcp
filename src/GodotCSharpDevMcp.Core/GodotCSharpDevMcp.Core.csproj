@@ -4,6 +4,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <!-- This library is only packaged transitively with the Server tool -->
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
