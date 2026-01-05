@@ -171,11 +171,17 @@ The assistant can:
 
 ---
 
-## **Open Questions**
-- Should the server run inside Godot, outside Godot, or both?  
-- Should we support hot‑reload workflows?  
-- Should we expose a “safe mode” for read‑only operations?  
-- Should we support multi‑project Godot solutions?
+## **Architecture Decisions**
+
+Key architectural decisions for the MVP have been documented in [ADR 001: MVP Scope and Architecture](./decisions/001-mvp-scope-and-architecture.md).
+
+**Summary of MVP Decisions:**
+- **Hosting Model**: Runs outside Godot as a standalone .NET console application
+- **Hot-Reload**: Deferred to post-MVP (focus on file-based workflows)
+- **Multi-Project Solutions**: Deferred to post-MVP (single-project support only)
+- **Read-Only Mode**: Disabled by default, explicit opt-in via `GODOT_WORKSPACE_READONLY=true`
+
+See the ADR for detailed rationale and implications.
 
 ---
 
